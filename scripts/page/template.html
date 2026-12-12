@@ -1,0 +1,1109 @@
+<title>Kestrel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column. Offers to label first (the daily task), then stats and how it works. */
+:root{
+  --bg:#f3f4fb; --surface:#ffffff; --fg:#111527; --muted:#545d78; --line:#d9ddec;
+  --accent:#4f46e5; --accent-soft:#e7e6ff;
+  --ok:#047857; --ok-soft:#d3f5e6; --warn:#b45309; --warn-soft:#feecd0; --no:#c81e3a; --no-soft:#fde0e4;
+  --info:#0369a1; --info-soft:#d8eefc; --pink:#a21caf; --pink-soft:#f7e0fb;
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#090c16; --surface:#141a2c; --fg:#f0f3fb; --muted:#a8b1c9; --line:#2b3452;
+  --accent:#a78bfa; --accent-soft:#2b2356;
+  --ok:#34d399; --ok-soft:#0c3a2a; --warn:#fbbf24; --warn-soft:#3d2d08; --no:#fb7185; --no-soft:#431523;
+  --info:#38bdf8; --info-soft:#0b2f47; --pink:#f472b6; --pink-soft:#421636; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#090c16; --surface:#141a2c; --fg:#f0f3fb; --muted:#a8b1c9; --line:#2b3452;
+  --accent:#a78bfa; --accent-soft:#2b2356;
+  --ok:#34d399; --ok-soft:#0c3a2a; --warn:#fbbf24; --warn-soft:#3d2d08; --no:#fb7185; --no-soft:#431523;
+  --info:#38bdf8; --info-soft:#0b2f47; --pink:#f472b6; --pink-soft:#421636; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:1200px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+header{display:grid;gap:6px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:30px;line-height:1.15;margin:0;text-wrap:balance}
+h2{font-size:20px;margin:0;text-wrap:balance}
+.lede{color:var(--muted);max-width:68ch;margin:0}
+.stats{display:flex;flex-wrap:wrap;gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:110px;display:grid;gap:2px}
+.stat b{font-size:22px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:var(--muted)}
+section{display:grid;gap:14px}
+[hidden]{display:none !important}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+button:focus-visible,.search:focus-visible,.note:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.facets{display:flex;flex-wrap:wrap;gap:8px}
+.facets label{display:grid;gap:2px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);min-width:0}
+.facets select{font:inherit;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px;max-width:190px}
+.facets button{font:inherit;font-size:13px;align-self:end;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;padding:5px 10px;cursor:pointer}
+.search{font:inherit;font-size:14px;flex:1 1 220px;min-width:0;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:7px 10px}
+.list{display:grid;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--tier);border-radius:10px;padding:14px 16px;display:grid;gap:8px;min-width:0}
+.card[data-t="A"]{--tier:var(--ok)} .card[data-t="B"]{--tier:var(--warn)} .card[data-t="C"]{--tier:var(--no)}
+.top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline}
+.name{font-weight:700;font-size:17px}
+.site,.jr{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.pill{font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.p-A{background:var(--ok-soft);color:var(--ok)} .p-B{background:var(--warn-soft);color:var(--warn)} .p-C{background:var(--no-soft);color:var(--no)}
+.p-none{background:var(--accent-soft);color:var(--muted)}
+.p-U{background:var(--surface);border:1px solid var(--line);color:var(--muted)}
+.lang{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.dec{font-size:12.5px;font-weight:600}
+.dec.pending{font-weight:400;color:var(--muted)}
+.lang.de{border-color:var(--warn);color:var(--warn)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--muted)}
+.role a,.title a{color:var(--accent);text-decoration:none;font-weight:500}
+.role a:hover,.title a:hover{text-decoration:underline}
+.title{font-size:16px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;font-size:13.5px}
+.cols div{min-width:0}
+.cols dt{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.cols dd{margin:0}
+.cols ul{margin:0;padding-left:18px}
+.ai{font-size:13px;border-radius:8px;padding:6px 10px;background:var(--accent-soft)}
+.ai a{color:var(--accent)}
+.ai-HYPE{background:var(--no-soft)}
+.ai-HYPE b{color:var(--no)}
+.ai-CHECK b{color:var(--warn)}
+.ai-SOLID b{color:var(--ok)}
+.ats{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.empty{color:var(--muted);font-size:14px}
+.facts{font-size:13.5px;display:grid;gap:2px}
+.facts q{color:var(--muted)}
+.warn{color:var(--warn);font-size:13px}
+details{font-size:13.5px}
+summary{cursor:pointer;color:var(--muted)}
+details .cols{margin-top:6px}
+.label{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+.verdict{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.vbtn{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:6px 16px;cursor:pointer}
+.vbtn[data-v="yes"][aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.vbtn[data-v="no"][aria-pressed="true"]{background:var(--no);border-color:var(--no);color:var(--bg)}
+.appbtn[aria-pressed="true"]{background:var(--warn);border-color:var(--warn);color:var(--bg)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags .chip{font-size:12.5px;padding:4px 10px}
+.newtag{display:inline-flex;gap:4px;align-items:center}
+.newtag input{font:inherit;font-size:12.5px;width:150px;border:1px dashed var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:4px 10px}
+.newtag button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:4px 10px;cursor:pointer}
+.note{font:inherit;font-size:13.5px;width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:6px 10px}
+.status{font-size:12.5px;color:var(--muted);min-height:1em}
+.status.err{color:var(--no)}
+.veto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.veto .note{flex:1;min-width:180px;width:auto}
+.vetobtn[aria-pressed="true"]{background:var(--no);border-color:var(--no);color:var(--bg)}
+.card.vetoed{opacity:.6}
+.app{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px;align-items:start}
+.side{position:sticky;top:16px;display:grid;gap:4px}
+.side button{font:inherit;font-size:14.5px;text-align:left;border:1px solid transparent;background:transparent;color:var(--fg);padding:8px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.side button:hover{background:var(--surface);border-color:var(--line)}
+.side button{--c:var(--accent);--cs:var(--accent-soft)}
+.side button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c);flex:none;align-self:center;margin-right:2px}
+.side button{justify-content:flex-start}
+.side button .badge{margin-left:auto}
+.side [data-tab="offers"]{--c:var(--accent);--cs:var(--accent-soft)}
+.side [data-tab="review"]{--c:var(--pink);--cs:var(--pink-soft)}
+.side [data-tab="manual"]{--c:var(--info);--cs:var(--info-soft)}
+.side [data-tab="companies"]{--c:var(--ok);--cs:var(--ok-soft)}
+.side [data-tab="stats"]{--c:var(--warn);--cs:var(--warn-soft)}
+.side [data-tab="system"]{--c:var(--fg);--cs:var(--surface)}
+.side button[aria-current="page"]{background:var(--cs);color:var(--c);font-weight:600;border-color:var(--c)}
+[data-panel="offers"] h2{color:var(--accent)} [data-panel="review"] h2{color:var(--pink)} [data-panel="manual"] h2{color:var(--info)}
+[data-panel="companies"] h2{color:var(--ok)} [data-panel="stats"] h2{color:var(--warn)}
+h1{background:linear-gradient(90deg,var(--accent),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.side button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.badge{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:500}
+main{display:grid;gap:28px;min-width:0}
+h3{font-size:16px;margin:6px 0 0}
+.rlist{display:grid;gap:8px}
+#rquick .bar{margin-bottom:16px}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) 112px 104px auto;align-items:center;gap:6px 14px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--tier,var(--line));border-radius:10px;padding:8px 12px}
+.rrow[data-t="A"]{--tier:var(--ok)} .rrow[data-t="B"]{--tier:var(--warn)} .rrow[data-t="C"]{--tier:var(--no)}
+.rname{min-width:0;overflow-wrap:anywhere}
+.rsub{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;margin-top:2px}
+.rrow .pill{justify-self:start}
+.rrow .veto{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+.rrow .vbtn{padding:5px 12px;font-size:13.5px;min-width:98px;text-align:center}
+.rrow .vreason{width:150px;min-width:0;flex:none}
+.rrow .status:not(.err){display:none}
+.rrow .status.err{flex-basis:100%}
+@media (max-width:1320px){.rrow{grid-template-columns:minmax(0,1fr) auto auto}.rrow .veto{grid-column:1/-1}}
+@media (max-width:620px){.rrow .veto{flex-wrap:wrap}}
+.rarea,.rmon{font-size:12.5px;color:var(--muted)}
+.rrow .veto{margin:0}
+.rrow.vetoed,.rrow.done{opacity:.55}
+.card{content-visibility:auto;contain-intrinsic-size:auto 260px}
+.rrow{content-visibility:auto;contain-intrinsic-size:auto 58px}
+@media (max-width:760px){.app{grid-template-columns:1fr;gap:16px}.side{position:static;display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}.side button{white-space:nowrap;border-color:var(--line);background:var(--surface)}}
+.tablewrap{overflow-x:auto;max-width:100%}
+[data-panel="system"] > *, #sysops > *, #sysarch > *{min-width:0}
+.manual{border-collapse:collapse;width:100%;font-size:13.5px}
+.manual th,.manual td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--line)}
+.manual td:first-child{font-weight:600;white-space:nowrap}
+.crit{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 16px;margin:8px 0;font-size:13.5px}
+.crit dt{font-weight:600}
+.crit dd{margin:0;color:var(--muted)}
+.confbtn[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.agree{font-size:12.5px;color:var(--muted)}
+.notice{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:12px 16px;color:var(--muted);font-size:14px;margin:0}
+/* Pivot table (PivotTable.js 2.23.0 stylesheet, inlined and themed with the page tokens). */
+.pvtUi{color:var(--fg);font-size:13px;border-collapse:separate;border-spacing:4px}
+.pvtUi select{font:inherit;font-size:13px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 6px;max-width:100%}
+.pvtAxisContainer,.pvtVals{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px;min-width:20px;min-height:20px;user-select:none;-webkit-user-select:none}
+.pvtVals{text-align:center;white-space:nowrap}
+.pvtAggregator{margin-bottom:5px}
+.pvtAxisContainer li{padding:4px 3px;list-style-type:none;cursor:move}
+.pvtAxisContainer li.pvtPlaceholder{padding:3px 15px;border-radius:6px;border:1px dashed var(--muted)}
+.pvtAxisContainer li span.pvtAttr{background:var(--surface);border:1px solid var(--line);padding:2px 7px;white-space:nowrap;border-radius:999px}
+.pvtTriangle{cursor:pointer;color:var(--muted)}
+.pvtHorizList li{display:inline-block}
+.pvtVertList{vertical-align:top}
+.pvtFilteredAttribute{font-style:italic;color:var(--accent)}
+.pvtFilterBox{z-index:100;width:300px;max-width:90vw;border:1px solid var(--line);background:var(--surface);color:var(--fg);position:absolute;text-align:center;border-radius:10px;padding-bottom:6px}
+.pvtFilterBox h4{margin:12px}
+.pvtFilterBox p{margin:8px auto}
+.pvtFilterBox label{font-weight:400}
+.pvtFilterBox input[type=checkbox]{margin-right:8px;margin-left:8px}
+.pvtFilterBox input[type=text]{width:220px;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+.pvtFilterBox button{font:inherit;font-size:12.5px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 8px;cursor:pointer}
+.pvtFilterBox .count{color:var(--muted);font-weight:400;margin-left:3px}
+.pvtCheckContainer{text-align:left;font-size:13.5px;white-space:nowrap;overflow-y:auto;width:100%;max-height:250px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pvtCheckContainer p{margin:5px}
+.pvtRendererArea{padding:5px;overflow-x:auto;max-width:calc(100vw - 48px)}
+table.pvtTable{font-size:13px;text-align:left;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.pvtTable thead tr th,table.pvtTable tbody tr th{background:var(--accent-soft);color:var(--fg);border:1px solid var(--line);padding:5px 8px;font-weight:600}
+table.pvtTable .pvtColLabel{text-align:center}
+table.pvtTable .pvtTotalLabel{text-align:right}
+table.pvtTable tbody tr td{color:var(--fg);padding:5px 8px;background:var(--surface);border:1px solid var(--line);vertical-align:top;text-align:right}
+.pvtGrandTotal,.pvtTotal{font-weight:700}
+.pvtColOrder,.pvtRowOrder{cursor:pointer;width:15px;margin-left:5px;display:inline-block}
+.pivotwrap{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto}
+.ui-sortable-helper{opacity:.85}
+footer{font-size:12.5px;color:var(--muted)}
+@media (max-width:620px){.cols{grid-template-columns:1fr}h1{font-size:25px}}
+/* Every control carries its meaning's colour before it is pressed. */
+[data-panel]{--c:var(--accent);--cs:var(--accent-soft)}
+[data-panel="review"]{--c:var(--pink);--cs:var(--pink-soft)} [data-panel="manual"]{--c:var(--info);--cs:var(--info-soft)}
+[data-panel="companies"]{--c:var(--ok);--cs:var(--ok-soft)} [data-panel="stats"]{--c:var(--warn);--cs:var(--warn-soft)}
+.subtabs{display:flex;gap:0;margin:6px 0 14px;border-bottom:2px solid var(--line)}
+.subtabs button{font:inherit;font-weight:600;font-size:14.5px;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:8px 16px;color:var(--muted);cursor:pointer}
+.subtabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--pink,var(--accent))}
+[data-panel="system"] .subtabs button[aria-selected="true"]{border-bottom-color:var(--accent)}
+.arch{margin:0;display:grid;gap:8px}
+.arch svg{width:100%;height:auto;max-width:1000px;color:var(--fg)}
+.arch .box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.arch .frame{fill:none;stroke:var(--muted);stroke-width:1.2;stroke-dasharray:6 5}
+.arch .edge.key{stroke:var(--accent);stroke-width:2}
+.arch .edge.model{stroke:var(--pink);stroke-width:2}
+.arch .off{fill:none;stroke:var(--muted);stroke-dasharray:4 4}
+.arch text{fill:currentColor;font-family:var(--sans);font-size:12.5px}
+.arch .t{font-weight:700;font-size:13.5px}
+.arch .s{fill:var(--muted);font-size:11.5px}
+.arch .fl{fill:var(--muted);font-size:11.5px;font-style:italic}
+.arch .ft{fill:var(--muted);font-size:12px;font-weight:600;letter-spacing:.04em}
+.arch .edge{stroke:currentColor;stroke-width:1.4;fill:none}
+.arch:not(.detail) .det{display:none}
+.arch figcaption{font-size:13.5px;color:var(--muted);max-width:75ch}
+.legend-line{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px;margin:14px 0}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.chart h4{margin:0 0 6px;font-size:14px}
+.chart svg{width:100%;height:auto;color:var(--fg)}
+.chart .col{fill:var(--accent)}
+.chart .col:hover{fill:var(--pink)}
+.chart .ax{stroke:var(--line)}
+.chart text{fill:var(--muted);font-size:11px;font-family:var(--sans)}
+.chart .lim{stroke:var(--no);stroke-dasharray:4 3}
+.chart .limt{fill:var(--no)}
+.runs{width:100%;border-collapse:collapse;font-size:13.5px}
+.runs th,.runs td{text-align:right;padding:6px 8px;white-space:nowrap;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.runs th:first-child,.runs td:first-child,.runs td.errs{text-align:left}
+.runs td.errs{color:var(--no);font-size:12.5px;white-space:normal;min-width:160px}
+.tablewrap{overflow-x:auto;max-width:100%}
+[data-panel="system"] > *, #sysops > *, #sysarch > *{min-width:0}
+.subtabs .badge{font-size:12px;margin-left:4px}
+.chip{background:var(--cs,var(--surface));border-color:color-mix(in srgb,var(--c,var(--line)) 45%,transparent);color:var(--fg)}
+.chip:hover{border-color:var(--c,var(--accent))}
+.chip[aria-pressed="true"]{background:var(--c,var(--accent));border-color:var(--c,var(--accent));color:var(--bg)}
+.stat{border-top:3px solid var(--c,var(--accent))}
+.stats .stat:nth-child(5n+1){--c:var(--accent)} .stats .stat:nth-child(5n+2){--c:var(--pink)} .stats .stat:nth-child(5n+3){--c:var(--ok)}
+.stats .stat:nth-child(5n+4){--c:var(--no)} .stats .stat:nth-child(5n+5){--c:var(--warn)}
+.stat b{color:var(--c,var(--fg))}
+.vbtn[data-v="yes"],.confbtn{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 55%,transparent);color:var(--ok)}
+.vbtn[data-v="no"],.vetobtn{background:var(--no-soft);border-color:color-mix(in srgb,var(--no) 55%,transparent);color:var(--no)}
+.appbtn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 55%,transparent);color:var(--warn)}
+.vbtn:hover{filter:brightness(1.12)}
+.vbtn[data-v="yes"][aria-pressed="true"],.confbtn[aria-pressed="true"]{background:var(--ok);color:var(--bg)}
+.vbtn[data-v="no"][aria-pressed="true"],.vetobtn[aria-pressed="true"]{background:var(--no);color:var(--bg)}
+.laterbtn{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 55%,transparent);color:var(--warn)}
+.laterbtn[aria-pressed="true"]{background:var(--warn);color:var(--bg)}
+.sugg{grid-column:1/-1;font-size:12.5px;color:var(--muted)} .sugg b{color:var(--info)}
+.sugg[data-sv="keep"] b{color:var(--ok)} .sugg[data-sv="not_yet"] b{color:var(--warn)} .sugg[data-sv="drop"] b{color:var(--no)}
+#rquick .bar{margin-bottom:8px}
+.cobox{display:grid;gap:4px;border-top:1px solid var(--line);padding-top:8px}
+.cobox>span{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.side [data-tab="later"]{--c:var(--warn);--cs:var(--warn-soft)}
+[data-panel="later"]{--c:var(--warn);--cs:var(--warn-soft)} [data-panel="later"] h2{color:var(--warn)}
+[data-panel="later"] h3{margin:22px 0 8px}
+.appbtn[aria-pressed="true"]{background:var(--warn);color:var(--bg)}
+.tags[data-v="yes"]{--c:var(--ok);--cs:var(--ok-soft)} .tags[data-v="no"]{--c:var(--no);--cs:var(--no-soft)}
+.pill{border:1px solid currentColor}
+.p-A{background:var(--ok-soft)} .p-B{background:var(--warn-soft)} .p-C{background:var(--no-soft)}
+.search,.note,.facets select{border-color:color-mix(in srgb,var(--c,var(--accent)) 35%,var(--line))}
+.rarea{color:var(--info)} .rmon{color:var(--pink)}
+.card .site,.rrow .site{color:var(--accent)}
+a.site{text-decoration:none} a.site:hover{text-decoration:underline}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Kestrel · updated __DATE__</div>
+    <h1>Offers</h1>
+    <p class="lede">The postings come from S3 (or from the offline demo) as of the last refresh. When this page is opened in claude.ai, your labels and company decisions are saved as you click; elsewhere it is read only.</p>
+  </header>
+
+  <div class="app">
+  <nav class="side" aria-label="Sections">
+    <button type="button" data-tab="offers">Offers <span class="badge" id="b-offers"></span></button>
+    <button type="button" data-tab="review">Review companies <span class="badge" id="b-review"></span></button>
+    <button type="button" data-tab="later">Not yet <span class="badge" id="b-later"></span></button>
+    <button type="button" data-tab="manual">Watch by hand <span class="badge" id="b-manual"></span></button>
+    <button type="button" data-tab="companies">All companies <span class="badge" id="b-companies"></span></button>
+    <button type="button" data-tab="stats">Stats</button>
+    <button type="button" data-tab="system">How it works</button>
+  </nav>
+  <main>
+  <section aria-labelledby="h-offers" data-panel="offers">
+    <h2 id="h-offers">Offers</h2>
+    <p class="lede">For each offer: does it deserve an application? Pick <b>Yes</b> or <b>No</b>, add the reasons that apply (or write another one: it stays available for every offer) and, if useful, a short note. These labels are what the model gets calibrated against. Don't put salary figures in the notes. <b>Already applied</b> marks offers you have applied to already: they leave the to-label list.</p>
+    <div class="stats" id="ostats"></div>
+    <p class="notice" id="dbnote" hidden></p>
+    <div class="bar" role="group" aria-label="Filter offers">
+      <button class="chip" data-of="todo" aria-pressed="true">To label</button>
+      <button class="chip" data-of="yes" aria-pressed="false">Yes</button>
+      <button class="chip" data-of="no" aria-pressed="false">No</button>
+      <button class="chip" data-of="applied" aria-pressed="false">Already applied</button>
+      <button class="chip" data-of="all" aria-pressed="false">All</button>
+      <input class="search" id="oq" type="search" placeholder="Search company, title, location…" aria-label="Search offers">
+    </div>
+    <div class="facets" id="facets" role="group" aria-label="Filter offers by parameter"></div>
+    <p class="status" id="owaiting" role="status" hidden></p>
+    <div class="list" id="olist"></div>
+  </section>
+
+  <section aria-labelledby="h-review" data-panel="review" hidden>
+    <h2 id="h-review">Review companies</h2>
+    <p class="lede">The companies proposed by the research rounds (docs/discovery.md). <b>1 · Quick screen:</b> approve the employers you already know and want followed, reject the ones you don't; a short reason helps the next round. <b>2 · Details:</b> the full card of every company still undecided, with the evidence behind each rating. Your decisions are saved on this page; the next research round reads them, and the approved companies go into the register.</p>
+    <p class="status" id="reviewn" role="status" hidden></p>
+    <div class="subtabs" role="tablist" aria-label="Review step">
+      <button role="tab" id="st-quick" data-step="quick" aria-selected="true" aria-controls="rquick">1 · Quick screen</button>
+      <button role="tab" id="st-detail" data-step="detail" aria-selected="false" aria-controls="rdetailp">2 · Details of the undecided <span class="badge" id="b-detail"></span></button>
+    </div>
+    <div id="rquick" role="tabpanel" aria-labelledby="st-quick">
+    <div class="bar" role="group" aria-label="Filter the quick screen">
+      <button class="chip" data-rf="todo" aria-pressed="true">To decide</button>
+      <button class="chip" data-rf="approved" aria-pressed="false">Approved</button>
+      <button class="chip" data-rf="later" aria-pressed="false">Not yet</button>
+      <button class="chip" data-rf="rejected" aria-pressed="false">Rejected</button>
+      <button class="chip" data-rf="all" aria-pressed="false">All</button>
+    </div>
+    <div class="bar" role="group" aria-label="Filter by suggestion">
+      <button class="chip" data-sg="any" aria-pressed="true">Any suggestion</button>
+      <button class="chip" data-sg="keep" aria-pressed="false">Suggested: keep</button>
+      <button class="chip" data-sg="not_yet" aria-pressed="false">Suggested: not yet</button>
+      <button class="chip" data-sg="drop" aria-pressed="false">Suggested: drop</button>
+      <button class="chip" data-sg="no_role" aria-pressed="false">No role today</button>
+      <button class="chip" data-sg="unsure" aria-pressed="false">Unsure</button>
+    </div>
+    <div class="rlist" id="rlist"></div>
+    </div>
+    <div id="rdetailp" role="tabpanel" aria-labelledby="st-detail" hidden>
+    <div class="list" id="rdetail"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-later" data-panel="later" hidden>
+    <h2 id="h-later">Not yet</h2>
+    <p class="lede">Companies you like but cannot go for today (a language requirement, experience, timing). They are still read every day; their offers stay out of the Slack recap and arrive in a separate summary every two weeks. Come back here when something changes.</p>
+    <h3>Companies</h3>
+    <div class="rlist" id="lcompanies"></div>
+    <h3 id="h-lsuggest">Suggestions</h3>
+    <div class="rlist" id="lsuggest"></div>
+  </section>
+
+  <section aria-labelledby="h-manual" data-panel="manual" hidden>
+    <h2 id="h-manual">Watch by hand</h2>
+    <p class="lede">Interesting or approved employers whose job boards Kestrel does not read on its own: an own portal without a public feed, anti-bot protection, or a robots.txt that forbids it. Kestrel never works around those; open their careers page from time to time instead.</p>
+    <div class="tablewrap"><table class="manual" id="manual"></table></div>
+  </section>
+
+  <section aria-labelledby="h-companies" data-panel="companies" hidden>
+    <h2 id="h-companies">All companies</h2>
+    <p class="lede" id="companieslede"></p>
+    <div class="stats" id="stats"></div>
+    <div class="bar" role="group" aria-label="Filter by group">
+      <button class="chip" data-f="all" aria-pressed="true">All</button>
+      <button class="chip" data-f="A" aria-pressed="false">Priority</button>
+      <button class="chip" data-f="B" aria-pressed="false">Monitor</button>
+      <button class="chip" data-f="C" aria-pressed="false">Low</button>
+      <button class="chip" data-f="U" aria-pressed="false">Not rated</button>
+      <input class="search" id="q" type="search" placeholder="Search company, sector, location…" aria-label="Search companies">
+    </div>
+    <div class="bar" role="group" aria-label="Filter by your decision">
+      <button class="chip" data-st="any" aria-pressed="true">Any decision</button>
+      <button class="chip" data-st="approved" aria-pressed="false">Approved</button>
+      <button class="chip" data-st="later" aria-pressed="false">Not yet</button>
+      <button class="chip" data-st="rejected" aria-pressed="false">Rejected</button>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section aria-labelledby="h-stats" data-panel="stats" hidden>
+    <h2 id="h-stats">Stats</h2>
+    <p class="lede">Everything Kestrel has seen, as flat tables: drag any field onto rows or columns, filter with the ▾ next to a field, switch Count to Average or Median, or the table to a heatmap. Your labels join in live. Posting lifetime counts every posting on the boards (relevant or not) from the day presence tracking started, so it grows more useful week after week.</p>
+    <div class="stats" id="kpis"></div>
+    <div class="bar" role="group" aria-label="Dataset">
+      <button class="chip" data-ds="offers" aria-pressed="true">Offers</button>
+      <button class="chip" data-ds="tags" aria-pressed="false">Gaps, strengths and your reasons</button>
+      <button class="chip" data-ds="lifetime" aria-pressed="false">Posting lifetime by company</button>
+    </div>
+    <p class="notice" id="pivotnote" hidden></p>
+    <div class="pivotwrap"><div id="pivot"></div></div>
+  </section>
+
+  <section aria-labelledby="h-system" data-panel="system" hidden>
+    <h2 id="h-system">How it works</h2>
+    <p class="lede">How Kestrel is built, and how its daily runs are going. The numbers come from S3 and the Lambda logs at each refresh of this page.</p>
+    <div class="subtabs" role="tablist" aria-label="How it works">
+      <button role="tab" id="sy-arch" data-sys="arch" aria-selected="true" aria-controls="sysarch">Architecture</button>
+      <button role="tab" id="sy-ops" data-sys="ops" aria-selected="false" aria-controls="sysops">Operations</button>
+    </div>
+    <div id="sysarch" role="tabpanel" aria-labelledby="sy-arch">
+      <div class="bar" role="group" aria-label="Level of detail">
+        <button class="chip" data-archlvl="simple" aria-pressed="true">Overview</button>
+        <button class="chip" data-archlvl="detail" aria-pressed="false">Technical detail</button>
+      </div>
+      <div id="archfig"></div>
+    </div>
+    <div id="sysops" role="tabpanel" aria-labelledby="sy-ops" hidden></div>
+  </section>
+
+  </main>
+  </div>
+
+  <footer>Sources: the companies' public careers pages and ATS boards, read on __DATE__. Job aggregators are not used as sources.</footer>
+</div>
+
+<script>
+const OFFERS = __OFFERS__;
+const STATS = __STATS__;
+const SYSTEM = __SYSTEM__;
+const COMPANIES = __COMPANIES__;  // register + research candidates, rated in code (scripts/build_page.py)
+const PARKED = __PARKED__;        // not_yet entries of the register
+const PROFILE = __PROFILE__;      // company criteria labels, local language, home area
+const LABEL = {A:"Priority", B:"Monitor", C:"Low", U:"Not rated"};
+const LEVEL = {strong:"●●●", medium:"●●○", weak:"●○○"};
+const SUGGEST = {keep:"Suggested: keep", not_yet:"Suggested: not yet", drop:"Suggested: drop", no_role:"No role today", unsure:"Unsure"};
+const TIER_OF = {Apply:"A", Consider:"B", Discard:"C"};
+// Reasons offered for each verdict; reasons you create on the page are added (db: tags/custom).
+const TAGS = {
+  yes: ["Role: fits my profile", "Company: want to join", "Language: English at work", "Domain: industry I know",
+        "Location: in reach"],
+  no: ["Role: not what I do", "Role: too junior", "Role: people management", "Domain: experience I don't have",
+       "Location: place or office days", "Language: local language above my level", "Company: not appealing"],
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Links come from ATS feeds: only https:// becomes an href (no javascript: or data:).
+const httpsOnly = u => /^https:\/\//.test(String(u ?? "")) ? String(u) : "";
+const $ = id => document.getElementById(id);
+
+/* ---------- offers and labels ---------- */
+const labels = {};          // fingerprint -> label body, from the db
+const queue = {};           // fingerprint -> promise chain: one write at a time per document
+let db = null, writable = true, ofilter = "todo";
+let custom = {yes: [], no: []};  // reasons created on the page (db: tags/custom)
+const tagsFor = v => [...new Set([...TAGS[v], ...custom[v]])];
+
+// Office days per week: information only, never part of the score.
+function officeDays(o){ const d = o.evaluation?.office?.days_per_week;
+  return d == null ? "not extracted" : d < 0 ? "not stated" : d === 0 ? "fully remote" : d + (d === 1 ? " day" : " days") + "/week"; }
+// Discarded for a blocking language requirement: no label needed.
+function languageBlocked(o){ const e = o.evaluation;
+  return !!e && e.decision === "Discard" && ["native_required", "fluent_required"].includes(e.language?.level)
+    && (e.checks || []).some(c => /screening capped/.test(c)); }
+// Without an assessment there is nothing to decide on: such an offer appears only if you already marked it.
+function decidable(o){ const l = labels[o.fingerprint];
+  return !!o.evaluation || !!l?.verdict || !!l?.already_applied; }
+function modelPositive(o){ const e = o.evaluation; return !!e && e.decision !== "Discard"; }
+function ostats(){
+  const done = OFFERS.filter(o => labels[o.fingerprint]?.verdict);
+  const isApplied = o => !!labels[o.fingerprint]?.already_applied;
+  const applied = OFFERS.filter(isApplied).length;
+  const open = OFFERS.filter(o => decidable(o) && !labels[o.fingerprint]?.verdict && !isApplied(o) && !languageBlocked(o)).length;
+  const waiting = OFFERS.filter(o => o.queued && !decidable(o)).length;
+  $("owaiting").hidden = !waiting;
+  $("owaiting").textContent = `${waiting} more offers are waiting for the model (a few dozen a run at most): they appear here once assessed.`;
+  const yes = done.filter(o => labels[o.fingerprint].verdict === "yes").length;
+  const judged = done.filter(o => o.evaluation);
+  const agree = judged.filter(o => modelPositive(o) === (labels[o.fingerprint].verdict === "yes")).length;
+  $("b-offers").textContent = open;
+  $("ostats").innerHTML = [
+    [OFFERS.filter(decidable).length, "offers"], [open, "to label"], [yes, "yes"], [done.length - yes, "no"], [applied, "already applied"],
+    [judged.length ? Math.round(100 * agree / judged.length) + "%" : "–", "agreement with the model"],
+  ].map(([v,l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+function offerCard(o){
+  const e = o.evaluation, l = labels[o.fingerprint] || {};
+  const score = e ? `<span class="pill p-${TIER_OF[e.decision]}">${e.screening_probability} · ${esc(e.decision)}</span>`
+                  : `<span class="pill p-none">not assessed</span>`;
+  const facts = e ? `
+      <div class="facts">
+        <div>Location: <b>${esc(e.location.verdict)}</b>${e.location.quote ? ` — <q>${esc(e.location.quote)}</q>` : ""}</div>
+        ${["none","basic","intermediate"].includes(e.language.level) ? "" : `<div>Local language: <b>${esc(e.language.level.replace(/_/g," "))}</b>${e.language.quote ? ` — <q>${esc(e.language.quote)}</q>` : ""}</div>`}
+        ${e.office && e.office.days_per_week >= 0 ? `<div>🏢 Office: <b>${officeDays(o)}</b> — <q>${esc(e.office.quote)}</q></div>` : ""}
+        ${e.content_match !== e.screening_probability ? `<div>Content match without the language requirement: <b>${e.content_match}</b></div>` : ""}
+        ${e.pay_out_of_scale ? `<div class="warn">Salary probably not worth it</div>` : ""}
+        ${(e.checks || []).map(c => `<div class="warn">${esc(c)}</div>`).join("")}
+      </div>
+      <p style="margin:0;font-size:14px">${esc(e.summary)}</p>
+      <details><summary>Strengths and gaps</summary><dl class="cols">
+        <div><dt>Strengths</dt><dd><ul>${(e.strengths || []).map(s => `<li>${esc(s)}</li>`).join("")}</ul></dd></div>
+        <div><dt>Gaps (internal)</dt><dd><ul>${(e.internal_gaps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ul></dd></div>
+      </dl></details>` : "";
+  return `
+    <article class="card" data-t="${e ? TIER_OF[e.decision] : ""}" data-fp="${esc(o.fingerprint)}">
+      <div class="top"><span class="name">${esc(o.company)}</span>${score}
+        <span class="jr">${o.jr ? esc(o.jr) : "baseline"} · seen ${esc(o.first_seen)}</span></div>
+      <div class="title">${httpsOnly(o.url) ? `<a href="${esc(httpsOnly(o.url))}" target="_blank" rel="noopener">${esc(o.title)} ↗</a>` : esc(o.title)}</div>
+      <div class="meta"><span>${esc(o.location)}</span><span>${esc(o.place_label)}</span></div>
+      ${facts}
+      <div class="cobox" ${db ? "" : "hidden"}><span>Company: ${esc(o.company)}</span>${vetoBox(companyRef(o.company))}</div>
+      <div class="label" ${db ? "" : "hidden"}>
+        <div class="verdict" role="group" aria-label="Your verdict">
+          <button class="vbtn" data-v="yes" aria-pressed="${l.verdict === "yes"}">Yes</button>
+          <button class="vbtn" data-v="no" aria-pressed="${l.verdict === "no"}">No</button>
+          <button class="vbtn appbtn" data-applied aria-pressed="${!!l.already_applied}" title="You applied already">Already applied</button>
+          <span class="agree"></span>
+        </div>
+        <div class="tags" role="group" aria-label="Reasons"></div>
+        <input class="note" type="text" maxlength="300" placeholder="Short note (optional, no salary figures)" aria-label="Note" value="${esc(l.note || "")}">
+        <div class="status" aria-live="polite"></div>
+      </div>
+    </article>`;
+}
+function paintLabel(card){
+  const fp = card.dataset.fp, l = labels[fp] || {}, o = OFFERS.find(x => x.fingerprint === fp);
+  card.querySelectorAll(".vbtn[data-v]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === l.verdict)));
+  const ap = card.querySelector("[data-applied]");
+  if (ap) ap.setAttribute("aria-pressed", String(!!l.already_applied));
+  const tags = card.querySelector(".tags");
+  tags.dataset.v = l.verdict || "";
+  if (!tags.contains(document.activeElement) || document.activeElement.tagName !== "INPUT")  // keep a reason being typed
+  tags.innerHTML = l.verdict ? [...new Set([...tagsFor(l.verdict), ...(l.reasons || [])])].map(t =>
+    `<button class="chip" data-tag="${esc(t)}" aria-pressed="${(l.reasons || []).includes(t)}">${esc(t)}</button>`).join("")
+    + `<span class="newtag"><input type="text" maxlength="40" placeholder="Other: write your reason" aria-label="Other reason"><button data-addtag>Add</button></span>` : "";
+  const note = card.querySelector(".note");
+  if (document.activeElement !== note) note.value = l.note || "";
+  card.querySelector(".agree").textContent = l.verdict && o.evaluation
+    ? (modelPositive(o) === (l.verdict === "yes") ? "same as the model" : "the model said " + o.evaluation.decision) : "";
+  card.querySelectorAll("button,input").forEach(el => el.disabled = !writable);
+}
+/* Macro filters: each one lists the values present in this snapshot. */
+const FACETS = [
+  {id: "company", label: "Company", get: o => [o.company]},
+  {id: "place", label: "Location", get: o => [o.place_label]},
+  {id: "decision", label: "Model decision", get: o => [o.evaluation ? o.evaluation.decision : "not assessed"]},
+  {id: "band", label: "Score", get: o => { const s = o.evaluation?.screening_probability;
+      return [s == null ? "not assessed" : s >= 75 ? "75+" : s >= 60 ? "60–74" : "below 60"]; }},
+  {id: "role", label: "Role family", get: o => [(o.evaluation?.role_family || "untagged").replace(/_/g, " ")]},
+  {id: "language", label: "Local language", get: o => [(o.evaluation?.language?.level || "unknown").replace(/_/g, " ")]},
+  {id: "office", label: "Office days", get: o => [officeDays(o)]},
+  {id: "gap", label: "Gap", get: o => (o.evaluation?.gap_tags || []).map(t => t.replace(/_/g, " "))},
+  {id: "strength", label: "Strength", get: o => (o.evaluation?.strength_tags || []).map(t => t.replace(/_/g, " "))},
+];
+const SORTS = {relevance: "Relevance (score)", newest: "Newest first", company: "Company A–Z"};
+const facetValue = {};
+let sortBy = "relevance";
+function facetsInit(){
+  $("facets").innerHTML = FACETS.map(f => {
+    const vals = [...new Set(OFFERS.flatMap(f.get))].sort((a, b) => a.localeCompare(b));
+    return `<label>${f.label}<select data-facet="${f.id}"><option value="">All</option>${
+      vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("")}</select></label>`;
+  }).join("") + `<label>Sort<select id="osort">${Object.entries(SORTS).map(([k, v]) =>
+      `<option value="${k}">${v}</option>`).join("")}</select></label><button type="button" id="freset">Clear filters</button>`;
+  $("facets").addEventListener("change", ev => {
+    if (ev.target.id === "osort") sortBy = ev.target.value;
+    else if (ev.target.dataset.facet) facetValue[ev.target.dataset.facet] = ev.target.value;
+    orender();
+  });
+  $("freset").addEventListener("click", () => {
+    for (const k in facetValue) delete facetValue[k];
+    $("facets").querySelectorAll("select[data-facet]").forEach(s => s.value = "");
+    orender();
+  });
+}
+function sorted(rows){
+  if (sortBy === "newest") return [...rows].sort((a, b) => (b.first_seen || "").localeCompare(a.first_seen || ""));
+  if (sortBy === "company") return [...rows].sort((a, b) => a.company.localeCompare(b.company) || a.title.localeCompare(b.title));
+  return rows;  // built in relevance order: assessed by score, discarded last
+}
+function orender(){
+  const q = $("oq").value.trim().toLowerCase();
+  const rows = sorted(OFFERS.filter(o => {
+    if (FACETS.some(f => facetValue[f.id] && !f.get(o).includes(facetValue[f.id]))) return false;
+    if (!decidable(o)) return false;
+    const l = labels[o.fingerprint] || {}, v = l.verdict, applied = !!l.already_applied;
+    if (ofilter === "todo" && (v || applied || languageBlocked(o))) return false;
+    if (ofilter === "applied" && !applied) return false;
+    if ((ofilter === "yes" || ofilter === "no") && v !== ofilter) return false;
+    return !q || [o.company, o.title, o.location, o.place_label].join(" ").toLowerCase().includes(q);
+  }));
+  $("olist").innerHTML = rows.length ? rows.map(offerCard).join("")
+    : `<p class="empty">${OFFERS.length ? "No offer matches this filter." : "No offers in this snapshot yet."}</p>`;
+  if (db) $("olist").querySelectorAll(".card").forEach(paintLabel);
+  $("olist").querySelectorAll(".veto").forEach(paintVeto);
+  ostats();
+}
+function save(fp, change){
+  const o = OFFERS.find(x => x.fingerprint === fp);
+  const prev = labels[fp] || {};
+  const body = {
+    verdict: prev.verdict || "", reasons: prev.reasons || [], note: prev.note || "", already_applied: !!prev.already_applied, ...change,
+    jr: o.jr || "", company: o.company, title: o.title, url: o.url,
+    model_decision: o.evaluation ? o.evaluation.decision : "", model_score: o.evaluation ? o.evaluation.screening_probability : null,
+    updated: new Date().toISOString(),
+  };
+  if (change.verdict && change.verdict !== prev.verdict) body.reasons = [];  // reasons belong to one verdict
+  labels[fp] = body;
+  const card = document.querySelector(`.card[data-fp="${fp}"]`);
+  const status = card && card.querySelector(".status");
+  if (card) paintLabel(card);
+  ostats();
+  if (status){ status.className = "status"; status.textContent = "Saving…"; }
+  queue[fp] = (queue[fp] || Promise.resolve()).then(() => db.collection("labels").doc(fp).set(body)).then(
+    () => { if (status) status.textContent = "Saved"; },
+    err => {
+      if (status){ status.className = "status err"; status.textContent = "Not saved: " + (err && err.code || "error"); }
+      if (err && (err.code === "invalid_argument" || err.code === "not_granted" || err.code === "revoked")){
+        writable = false; document.querySelectorAll("#olist .card").forEach(paintLabel);
+      }
+    });
+}
+$("olist").addEventListener("click", ev => {
+  const card = ev.target.closest(".card"); if (!card || !db || !writable) return;
+  const fp = card.dataset.fp;
+  if (ev.target.closest("[data-applied]")) return save(fp, {already_applied: !labels[fp]?.already_applied});
+  const v = ev.target.closest(".vbtn[data-v]");
+  if (v) return save(fp, {verdict: v.dataset.v});
+  if (ev.target.closest("[data-addtag]")) return addTag(fp, ev.target.closest(".card"));
+  const t = ev.target.closest("[data-tag]");
+  if (t){
+    const cur = new Set(labels[fp]?.reasons || []);
+    cur.has(t.dataset.tag) ? cur.delete(t.dataset.tag) : cur.add(t.dataset.tag);
+    save(fp, {reasons: [...cur]});
+  }
+});
+$("olist").addEventListener("change", ev => {
+  if (!ev.target.classList.contains("note") || ev.target.classList.contains("vreason") || !db || !writable) return;
+  const fp = ev.target.closest(".card").dataset.fp;
+  const note = ev.target.value.trim().slice(0, 300);
+  if (note !== (labels[fp]?.note || "")) save(fp, {note});
+});
+document.querySelectorAll("[data-of]").forEach(b => b.addEventListener("click", () => {
+  ofilter = b.dataset.of;
+  document.querySelectorAll("[data-of]").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+  orender();
+}));
+$("oq").addEventListener("input", orender);
+
+let tagQueue = Promise.resolve();
+function addTag(fp, card){
+  const input = card.querySelector(".newtag input"), v = labels[fp]?.verdict;
+  const name = input.value.replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!name || !v) return;
+  const existing = tagsFor(v).find(t => t.toLowerCase() === name.toLowerCase());
+  const tag = existing || name;
+  if (!existing){
+    custom = {...custom, [v]: [...(custom[v] || []), tag]};
+    const body = {yes: custom.yes || [], no: custom.no || []};
+    tagQueue = tagQueue.then(() => db.collection("tags").doc("custom").set(body)).catch(err => {
+      const st = card.querySelector(".status"); st.className = "status err";
+      st.textContent = "New reason not saved: " + (err && err.code || "error");
+    });
+  }
+  const cur = new Set(labels[fp]?.reasons || []); cur.add(tag);
+  save(fp, {reasons: [...cur]});
+}
+$("olist").addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && ev.target.closest(".newtag input")){ ev.preventDefault();
+    const card = ev.target.closest(".card"); if (db && writable) addTag(card.dataset.fp, card); }
+});
+
+function dbNotice(text){ const n = $("dbnote"); n.hidden = !text; n.textContent = text || ""; }
+async function connect(){
+  db = window.claude && typeof window.claude.use === "function" ? await window.claude.use("db") : null;
+  if (!db){ dbNotice("Labels are available only when this page is opened in claude.ai."); return; }
+  orender(); renderOpen(); reviewCount();
+  let first = true;
+  const timer = setTimeout(() => dbNotice("Saved labels can't be reached yet; what you see may be incomplete."), 10000);
+  db.collection("tags").doc("custom").onSnapshot(d => {
+    const v = d.exists ? d.data() : {};
+    const list = k => Array.isArray(v[k]) ? v[k].map(String) : [];
+    custom = {yes: list("yes"), no: list("no")};
+    document.querySelectorAll("#olist .card").forEach(paintLabel);
+  }, () => {});
+  db.collection("companies").onSnapshot(snap => {
+    snap.docs.forEach(d => { if (d.exists) vetoes[d.id] = d.data(); });
+    snap.docChanges().forEach(c => { if (c.type === "removed") delete vetoes[c.doc.id]; });
+    if (!vsettled){ vsettled = !snap.metadata.fromCache; if (currentTab === "review") renderReview(); }
+    else { document.querySelectorAll(".veto").forEach(paintVeto); if (currentTab === "later") renderLater(); }
+    reviewCount();
+  }, () => {});
+  db.collection("labels").onSnapshot(snap => {
+    if (!snap.metadata.fromCache){ clearTimeout(timer); dbNotice(""); }
+    snap.docs.forEach(d => { if (d.exists) labels[d.id] = {...d.data()}; });
+    snap.docChanges().forEach(c => { if (c.type === "removed") delete labels[c.doc.id]; });
+    if (first){ first = false; orender(); if (currentTab === "later") renderLater(); if (pivotReady) pivot(); else kpis(); return; }
+    document.querySelectorAll("#olist .card").forEach(paintLabel);  // keep the list stable while labelling
+    ostats();
+  }, err => {
+    clearTimeout(timer);
+    dbNotice("Saved labels are not available on this view (" + (err && err.code || "error") + ").");
+    if (err && err.code === "revoked"){ writable = false; document.querySelectorAll("#olist .card").forEach(paintLabel); }
+  });
+}
+
+/* ---------- companies ---------- */
+// Decisions on companies: one document per company in the db collection "companies".
+const vetoes = Object.create(null);
+const vqueue = Object.create(null);
+const vkey = name => String(name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 120) || "company";
+let sgfilter = "any", filter = "all", stfilter = "any", rfilter = "todo", rstep = "quick", vsettled = false;
+const parkedNames = new Set(PARKED.map(p => p.company));
+// Your decision on the page if you took one (a parked company of the register counts as "not yet").
+const decision = x => { const v = vetoes[vkey(x.name)] || {};
+  return v.vetoed ? "rejected" : v.later || (v.later === undefined && parkedNames.has(x.name)) ? "later" : v.confirmed ? "approved" : ""; };
+// Your decision if you took one, otherwise what the register says.
+const companyState = x => decision(x) || (x.decision === "❌" ? "rejected" : x.decision === "✅" ? "approved" : "");
+const companyRef = name => COMPANIES.find(x => x.name === name) || {name, tier: "U"};
+const watchState = x => x.decision === "✅" && !x.blocked ? "Monitored" : x.manual ? "Watch by hand" : x.decision === "✅" ? "Approved · site not readable" : "Not monitored";
+const scoreText = x => x.score ? ` · ${x.score}/${x.max}` : "";
+// The company's own website, as a link (a bare domain in candidates.yaml).
+const siteLink = x => { const w = String(x.website || "").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  if (!w) return "";
+  return /^[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"<>]*)?$/i.test(w)
+    ? `<a class="site" href="https://${esc(w)}" target="_blank" rel="noopener" aria-label="${esc(x.name)} website">${esc(w)} ↗</a>`
+    : `<span class="site">${esc(w)}</span>`; };
+function stats(){
+  const n = t => COMPANIES.filter(x => x.tier === t).length;
+  $("stats").innerHTML = [
+    [COMPANIES.length, "companies"], [n("A"), "priority"], [n("B"), "monitor"], [n("C"), "low"], [n("U"), "not rated"],
+    [COMPANIES.filter(x => x.decision === "✅" && !x.blocked).length, "monitored"]
+  ].map(([v,l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+  const crit = Object.values(PROFILE.criteria);
+  $("companieslede").textContent = "Every company of the register and of the research rounds, best rated first"
+    + (crit.length ? `: rated on ${crit.join(", ")}, scored in code from the evidence.` : ".")
+    + " Monitored ones are read every day; the filters in code then apply to each posting.";
+}
+function renderManual(){
+  const rows = COMPANIES.filter(x => x.manual && (x.tier === "A" || x.tier === "B" || x.decision === "✅"));
+  $("manual").innerHTML = rows.length ? `<thead><tr><th scope="col">Company</th><th scope="col">Class</th><th scope="col">What they do</th><th scope="col">Why watch</th><th scope="col">Careers</th><th scope="col">Why not automatic</th></tr></thead><tbody>${
+    rows.map(x => `<tr><td>${esc(x.name)}<br>${siteLink(x)}</td><td>${LABEL[x.tier]}${scoreText(x)}</td><td>${esc(x.summary)}</td><td>${esc(x.why)}</td><td>${
+      httpsOnly(x.manual.careers) ? `<a href="${esc(httpsOnly(x.manual.careers))}" target="_blank" rel="noopener">Open ↗</a>` : "–"}</td><td>${esc(x.manual.why_not)}</td></tr>`).join("")}</tbody>`
+    : `<tbody><tr><td>No company to watch by hand.</td></tr></tbody>`;
+  $("b-manual").textContent = rows.length;
+}
+// A research agent's suggestion with its evidence: decided by nobody until you click.
+function suggestion(x){
+  const s = x.screen; if (!s) return "";
+  return `<div class="sugg" data-sv="${esc(s.verdict)}"><b>${SUGGEST[s.verdict] || "Unsure"}</b> · ${s.how === "code" ? "counted on its job board" : "agent's reading, not verified"} · ${esc(s.evidence)}${
+    httpsOnly(s.url) ? ` <a href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener">source ↗</a>` : ""}</div>`;
+}
+function vetoBox(x){
+  return `<div class="veto" data-key="${esc(vkey(x.name))}" data-name="${esc(x.name)}">
+    <button type="button" class="vbtn confbtn" data-confirm aria-pressed="false">Approve</button>
+    <button type="button" class="vbtn laterbtn" data-later aria-pressed="false">Not yet</button>
+    <button type="button" class="vbtn vetobtn" data-veto aria-pressed="false">Reject</button>
+    <input class="note vreason" maxlength="200" placeholder="Why (optional)" aria-label="Reason for ${esc(x.name)}">
+    <span class="status" role="status"></span></div>`;
+}
+function companyCard(x){
+  return `
+    <article class="card" data-t="${x.tier}" data-key="${esc(vkey(x.name))}">
+      <div class="top"><span class="name">${esc(x.name)}</span>${siteLink(x)}
+        <span class="pill p-${x.tier}">${LABEL[x.tier]}${scoreText(x)}</span>
+        <span class="dec">${watchState(x)}</span></div>
+      <div class="meta"><span>${esc(x.area)}</span><span>${esc(x.summary)}</span></div>
+      <dl class="cols"><div><dt>Why watch</dt><dd>${esc(x.why)}</dd></div><div><dt>Risks</dt><dd>${esc(x.risk) || "–"}</dd></div></dl>
+      ${x.rating ? `<dl class="crit">${Object.keys(PROFILE.criteria).map(c => `<div><dt>${esc(PROFILE.criteria[c])} <span aria-label="${esc(x.rating[c].level)}">${LEVEL[x.rating[c].level]}</span></dt><dd>${esc(x.rating[c].evidence)}${httpsOnly(x.rating[c].src) ? ` · <a href="${esc(httpsOnly(x.rating[c].src))}" target="_blank" rel="noopener">source ↗</a>` : ""}</dd></div>`).join("")}</dl>
+        <div class="ats">Rated ${esc(x.rating.rated)}${x.rating.how === "judgement" ? " · partly the agent's judgement, not yet checked with sources" : ""}</div>` : ""}
+      <div class="ats">${x.manual ? `${httpsOnly(x.manual.careers) ? `<a href="${esc(httpsOnly(x.manual.careers))}" target="_blank" rel="noopener">Careers page ↗</a> · ` : ""}${esc(x.manual.why_not)}` : `Job board: ${esc(x.ats) || "unknown"}`}
+        ${x.decision === "✅" ? ` · <a href="#offers" data-offers="${esc(x.name)}">Open its offers</a>` : ""}</div>
+      ${suggestion(x)}
+      ${vetoBox(x)}
+    </article>`;
+}
+function render(){
+  const q = $("q").value.trim().toLowerCase();
+  const rows = COMPANIES.filter(x => (filter === "all" || x.tier === filter) && (stfilter === "any" || companyState(x) === stfilter) &&
+    (!q || [x.name, x.area, x.summary, x.why, x.risk].join(" ").toLowerCase().includes(q)));
+  $("list").innerHTML = rows.length ? rows.map(companyCard).join("") : `<p class="empty">No company matches this filter.</p>`;
+  document.querySelectorAll("#list .veto").forEach(paintVeto);
+}
+function renderReview(){
+  const rated = COMPANIES.filter(x => x.tier !== "U");
+  const deep = rated.filter(x => !companyState(x));  // decided on the page or in the register
+  if (rstep === "detail"){
+    $("rlist").innerHTML = "";
+    $("rdetail").innerHTML = deep.length ? deep.map(companyCard).join("") : `<p class="empty">Every company has a decision.</p>`;
+    document.querySelectorAll("#rdetail .veto").forEach(paintVeto);
+    return reviewCount();
+  }
+  $("rdetail").innerHTML = "";
+  const rows = rated.filter(x => { const d = companyState(x); return rfilter === "all" || (rfilter === "todo" ? !d : d === rfilter); })
+    .filter(x => sgfilter === "any" || x.screen?.verdict === sgfilter);
+  $("rlist").innerHTML = rows.length ? rows.map(x => `
+    <div class="rrow" data-t="${x.tier}" data-key="${esc(vkey(x.name))}">
+      <div class="rname"><b>${esc(x.name)}</b><div class="rsub">${siteLink(x)}<span class="rarea">${esc(x.area)}</span></div></div>
+      <span class="pill p-${x.tier}">${LABEL[x.tier]}${scoreText(x)}</span>
+      <span class="rmon">${watchState(x)}</span>
+      ${vetoBox(x)}
+      ${suggestion(x)}
+    </div>`).join("") : `<p class="empty">${rated.length ? "Nothing in this list." : "No rated company yet: add candidates.yaml from a research round (docs/discovery.md)."}</p>`;
+  document.querySelectorAll("#rlist .veto").forEach(paintVeto);
+  reviewCount();
+}
+function reviewCount(){
+  const todo = COMPANIES.filter(x => x.tier !== "U" && !companyState(x)).length;
+  $("reviewn").hidden = !db;
+  $("reviewn").textContent = `${todo} ${todo === 1 ? "company" : "companies"} still to decide`;
+  $("b-review").textContent = todo;
+  $("b-detail").textContent = todo;
+}
+function paintVeto(box){
+  const key = box.dataset.key, v = vetoes[key] || {}, parked = PARKED.find(p => p.company === box.dataset.name);
+  const on = !!v.vetoed, later = !on && (v.later === undefined ? !!parked : !!v.later), ok = !!v.confirmed && !on && !later;
+  const btn = box.querySelector("[data-veto]"), mid = box.querySelector("[data-later]"), conf = box.querySelector("[data-confirm]"),
+        input = box.querySelector(".vreason");
+  box.hidden = !db;
+  btn.setAttribute("aria-pressed", String(on)); btn.textContent = on ? "✕ Rejected" : "Reject";
+  mid.setAttribute("aria-pressed", String(later)); mid.textContent = later ? "⏳ Not yet" : "Not yet";
+  conf.setAttribute("aria-pressed", String(ok)); conf.textContent = ok ? "✓ Approved" : "Approve";
+  btn.title = on ? "Click again to undo" : ""; conf.title = ok ? "Click again to undo" : ""; mid.title = later ? "Click again to undo" : "";
+  btn.disabled = mid.disabled = conf.disabled = input.disabled = !writable;
+  if (document.activeElement !== input) input.value = v.reason || (later && parked ? parked.note : "");
+  const holder = box.closest('#olist, [data-panel="later"]') ? null : box.closest(".card, .rrow");  // not faded there
+  if (holder){
+    holder.classList.toggle("vetoed", on);
+    holder.classList.toggle("done", ok);
+    if (holder.closest("#rdetail")) holder.hidden = !!companyState(companyRef(box.dataset.name));  // step 2 keeps only the undecided
+  }
+}
+function saveVeto(box, change){
+  const key = box.dataset.key, prev = vetoes[key] || {};
+  const body = {company: box.dataset.name, vetoed: !!prev.vetoed, confirmed: !!prev.confirmed, later: !!prev.later,
+                reason: prev.reason || "", ...change, updated: new Date().toISOString()};
+  vetoes[key] = body;
+  document.querySelectorAll(`.veto[data-key="${CSS.escape(key)}"]`).forEach(paintVeto);
+  reviewCount();
+  const st = box.querySelector(".status"); st.className = "status"; st.textContent = "Saving…";
+  vqueue[key] = (vqueue[key] || Promise.resolve()).then(() => db.collection("companies").doc(key).set(body)).then(
+    () => { st.textContent = body.vetoed ? "Saved: rejected" : body.later ? "Saved: not yet" : body.confirmed ? "Saved: approved" : "Saved"; },
+    err => { st.className = "status err"; st.textContent = "Not saved: " + (err && err.code || "error"); });
+}
+/* ---------- not yet ---------- */
+// A No given only for the local language: the company may be worth parking instead.
+const languageOnly = l => l.verdict === "no" && (l.reasons || []).length && l.reasons.every(r => /^Language:/i.test(r));
+function parkedCompanies(){
+  const names = new Map(PARKED.map(p => [vkey(p.company), p.company]));
+  for (const [key, v] of Object.entries(vetoes)){
+    if (v.later && !v.vetoed) names.set(key, String(v.company));
+    else if (v.later === false || v.vetoed) names.delete(key);
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
+}
+function companyRow(name, extra){
+  const x = companyRef(name);
+  return `<div class="rrow" data-key="${esc(vkey(x.name))}">
+    <div class="rname"><b>${esc(name)}</b><div class="rsub">${siteLink(x)}<span class="rarea">${esc(extra)}</span></div></div>
+    <span class="pill p-${x.tier}">${LABEL[x.tier]}${scoreText(x)}</span>
+    <span class="rmon">${x.decision !== undefined ? watchState(x) : ""}</span>
+    ${vetoBox(x)}
+  </div>`;
+}
+function offerSummary(name){
+  const mine = OFFERS.filter(o => o.company === name);
+  const levels = [...new Set(mine.map(o => o.evaluation?.language?.level).filter(l => l && !["none", "basic"].includes(l)))];
+  return `${mine.length} offers on this page` + (levels.length ? ` · ${PROFILE.language} asked: ${levels.join(", ").replace(/_/g, " ")}` : "");
+}
+function renderLater(){
+  const parked = parkedCompanies();
+  $("lcompanies").innerHTML = parked.length ? parked.map(n => companyRow(n, offerSummary(n))).join("") : `<p class="empty">No parked company.</p>`;
+  const counts = {};
+  Object.values(labels).filter(languageOnly).forEach(l => counts[l.company] = (counts[l.company] || 0) + 1);
+  const shown = new Set(parked);
+  const suggest = Object.keys(counts).filter(n => !shown.has(n)).sort((a, b) => counts[b] - counts[a] || a.localeCompare(b));
+  $("lsuggest").innerHTML = suggest.length ? suggest.map(n => companyRow(n, `${counts[n]} No for the local language only · ${offerSummary(n)}`)).join("")
+    : `<p class="empty">Nothing to suggest.</p>`;
+  document.querySelectorAll('[data-panel="later"] .veto').forEach(paintVeto);
+  $("b-later").textContent = parked.length;
+}
+document.addEventListener("click", ev => {
+  const a = ev.target.closest("[data-offers]");
+  if (a){
+    ev.preventDefault();
+    facetValue.company = a.dataset.offers;
+    const sel = document.querySelector('select[data-facet="company"]');
+    if (sel) sel.value = [...sel.options].some(o => o.value === a.dataset.offers) ? a.dataset.offers : "";
+    ofilter = "all"; document.querySelectorAll("[data-of]").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.of === "all")));
+    orender(); showTab("offers");
+    return;
+  }
+  if (!db || !writable || !ev.target.closest(".veto")) return;
+  const conf = ev.target.closest("[data-confirm]"), btn = ev.target.closest("[data-veto]");
+  const box = ev.target.closest(".veto"), v = vetoes[box.dataset.key] || {};
+  const reason = box.querySelector(".vreason").value.trim().slice(0, 200);
+  if (conf) return saveVeto(box, v.confirmed && !v.vetoed ? {confirmed: false} : {confirmed: true, vetoed: false, later: false, reason});
+  if (ev.target.closest("[data-later]")){
+    const on = ev.target.closest("[data-later]").getAttribute("aria-pressed") !== "true";
+    saveVeto(box, on ? {later: true, vetoed: false, confirmed: false, reason} : {later: false, reason});
+    return;
+  }
+  if (btn){
+    const on = !v.vetoed;
+    saveVeto(box, {vetoed: on, confirmed: on ? false : !!v.confirmed, later: on ? false : !!v.later, reason});
+    if (on) box.querySelector(".vreason").focus();
+  }
+});
+document.addEventListener("change", ev => {
+  if (!ev.target.classList.contains("vreason") || !db || !writable) return;
+  const box = ev.target.closest(".veto"), reason = ev.target.value.trim().slice(0, 200);
+  if (reason !== ((vetoes[box.dataset.key] || {}).reason || "")) saveVeto(box, {reason});
+});
+document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
+  filter = b.dataset.f;
+  document.querySelectorAll("[data-f]").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+  render();
+}));
+document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
+  rstep = b.dataset.step;
+  document.querySelectorAll("[data-step]").forEach(c => c.setAttribute("aria-selected", String(c === b)));
+  $("rquick").hidden = rstep !== "quick"; $("rdetailp").hidden = rstep !== "detail";
+  renderReview(); window.scrollTo(0, 0);
+}));
+document.querySelectorAll("[data-sg]").forEach(b => b.addEventListener("click", () => {
+  sgfilter = b.dataset.sg;
+  document.querySelectorAll("[data-sg]").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+  renderReview();
+}));
+document.querySelectorAll("[data-rf]").forEach(b => b.addEventListener("click", () => {
+  rfilter = b.dataset.rf;
+  document.querySelectorAll("[data-rf]").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+  renderReview();
+}));
+$("q").addEventListener("input", render);
+document.querySelectorAll("[data-st]").forEach(b => b.addEventListener("click", () => {
+  stfilter = b.dataset.st;
+  document.querySelectorAll("[data-st]").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+  render();
+}));
+
+/* ---------- How it works: architecture and operations ---------- */
+let sysTab = "arch", archDetail = false;
+function archSvg(){
+  const r = SYSTEM.readers || {}, nRead = Object.entries(r).filter(([k]) => !["blocked","manual"].includes(k)).reduce((a, [, v]) => a + v, 0);
+  const readers = Object.entries(r).filter(([k]) => !["blocked","manual"].includes(k)).sort((a, b) => b[1] - a[1]);
+  const rl = readers.map(([k, v]) => `${k} ${v}`);
+  const box = (x, y, w, h, cls = "box") => `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>`;
+  const t = (x, y, txt, cls = "", anchor = "start") => `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${esc(txt)}</text>`;
+  return `<svg viewBox="0 0 1000 470" role="img" aria-label="Kestrel architecture: every morning a scheduled Lambda reads public job boards, filters in code, has a Bedrock model assess the new relevant offers, stores everything on S3 and posts to Slack; this page is built from S3 and your labels are saved in it.">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  ${box(10,60,170,150)}${t(22,84,"Public job boards","t")}${t(22,104,`${nRead} companies`,"s")}${t(22,122,"public APIs, read only","s")}
+  ${rl.slice(0,5).map((x, i) => t(22,146+i*14,x,"s")).join("")}
+  ${box(10,240,170,92,"off")}${t(22,262,"Not read","t")}${t(22,281,`anti-bot: ${r.blocked || 0} (never bypassed)`,"s")}${t(22,298,`no public feed: ${r.manual || 0}`,"s")}${t(22,316,"watched by hand","s")}
+  <rect class="frame" x="230" y="14" width="530" height="336" rx="12"/>${t(244,34,"AWS · ONE REGION","ft")}
+  ${box(250,50,150,52)}${t(262,72,"Scheduler","t")}${t(262,90,"once a day","s")}
+  ${box(250,128,230,124)}${t(262,150,"Lambda kestrel-daily","t")}
+  ${t(262,170,"1 · read the boards","s")}${t(262,186,"2 · dedupe by fingerprint","s")}${t(262,202,"3 · filter in code: place, role","s")}${t(262,218,"4 · assess new offers · recap","s")}
+  <g class="det">${t(262,240,"Python 3.11 · arm64 · 15 min max","s")}</g>
+  ${box(250,272,230,64)}${t(262,294,"Circuit breaker + budget","t")}${t(262,312,"stops the schedule on a runaway","s")}
+  <g class="det">${t(262,326,"CloudWatch alarm on model calls","s")}</g>
+  ${box(550,128,190,64)}${t(562,150,"Amazon Bedrock","t")}${t(562,168,"1 call per new offer","s")}<g class="det">${t(562,184,"model of your choice","s")}</g>
+  ${box(550,214,190,116)}${t(562,236,"S3 bucket","t")}${t(562,256,"offers/ · presence/ · runs/","s")}${t(562,272,"seen.json · sources.json","s")}${t(562,288,"criteria.md (optional)","s")}<g class="det">${t(562,308,"private, versioned, encrypted","s")}</g>
+  ${box(800,40,190,70)}${t(812,64,"Slack","t")}${t(812,82,"recap every 3 days","s")}<g class="det">${t(812,96,"webhook in SSM, write only","s")}</g>
+  <rect class="frame" x="230" y="370" width="760" height="90" rx="12"/>${t(244,390,"YOU, ON DEMAND","ft")}
+  ${box(550,400,190,52)}${t(562,422,"This page","t")}${t(562,440,"labels · reasons","s")}
+  ${box(790,400,190,52)}${t(802,422,"You decide","t")}${t(802,440,"and apply yourself","s")}
+  <path class="edge key" d="M180 190H250" marker-end="url(#ar)"/>${t(215,182,"GET","fl","middle")}
+  <path class="edge" d="M325 102V128" marker-end="url(#ar)"/>${t(332,119,"starts","fl")}
+  <path class="edge model" d="M480 160H550" marker-end="url(#ar)" marker-start="url(#ar)"/>${t(515,152,"assess","fl","middle")}
+  <path class="edge key" d="M480 236H550" marker-end="url(#ar)"/>${t(515,228,"writes","fl","middle")}
+  <path class="edge" d="M460 128V71H800" marker-end="url(#ar)"/>${t(630,64,"recap / status","fl","middle")}
+  <path class="edge" d="M645 330V400" marker-end="url(#ar)"/>${t(638,368,"pull","fl","end")}
+  <path class="edge" d="M740 426H790" marker-end="url(#ar)"/>
+  </svg>`;
+}
+function renderArch(){
+  $("archfig").innerHTML = `<figure class="arch${archDetail ? " detail" : ""}">${archSvg()}
+    <figcaption>Every morning AWS reads the public job boards, keeps the offers that fit in code, has a model on Bedrock assess only the new ones, stores everything on S3 and writes to Slack. This page is rebuilt from S3 when you refresh it, and your labels are saved with it. Kestrel never applies, writes to forms or sends email.</figcaption>
+    <div class="legend-line"><span><b style="color:var(--accent)">━</b> offers flowing</span><span><b style="color:var(--pink)">━</b> model call</span><span>┅ not read</span></div></figure>`;
+}
+function barChart(rows, key, opts = {}){
+  const W = 320, H = 158, L = 46, B = 22, T = 20, data = rows.map(r => ({d: r.day, v: key(r)}));
+  const max = Math.max(opts.limit || 0, ...data.map(x => x.v || 0)) || 1, bw = Math.min(34, (W - L - 10) / data.length - 6);
+  const y = v => T + (H - T - B) * (1 - v / max), step = (W - L - 10) / data.length;
+  const bars = data.map((x, i) => {
+    const cx = L + step * i + step / 2, label = x.d.slice(5);
+    const v = x.v == null ? "" : `<rect class="col" x="${cx - bw / 2}" y="${y(x.v)}" width="${bw}" height="${Math.max(1, H - B - y(x.v))}" rx="3"><title>${x.d}: ${opts.fmt(x.v)}</title></rect>`;
+    return v + `<text x="${cx}" y="${H - 6}" text-anchor="middle">${label}</text>`;
+  }).join("");
+  const lim = opts.limit ? `<line class="lim" x1="${L}" x2="${W - 4}" y1="${y(opts.limit)}" y2="${y(opts.limit)}"/><text class="limt" x="${W - 4}" y="${y(opts.limit) - 4}" text-anchor="end">${opts.limitLabel}</text>` : "";
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.aria)}"><line class="ax" x1="${L}" x2="${W - 4}" y1="${H - B}" y2="${H - B}"/>
+    <text x="${L - 6}" y="${y(max) + 4}" text-anchor="end">${opts.fmt(max)}</text><text x="${L - 6}" y="${H - B}" text-anchor="end">0</text>${lim}${bars}</svg>`;
+}
+function renderOps(){
+  const runs = SYSTEM.runs || [];
+  if (!runs.length){ $("sysops").innerHTML = `<p class="empty">No run data on this build (scripts/offers.py pull-runs).</p>`; return; }
+  const last = runs[runs.length - 1], fmtN = v => v == null ? "–" : Number(v).toLocaleString("en"), month = last.day.slice(0, 7);
+  const cost = runs.filter(r => r.day.startsWith(month)).reduce((a, r) => a + (r.cost || 0), 0);
+  const lam = last.lambda || {};
+  const tiles = [[fmtN(last.postings), "postings read"], [fmtN(last.relevant), "relevant"], [fmtN(last.new), "new, assessed"],
+    [`${fmtN(last.companies)}`, "companies read"], [lam.seconds ? `${Math.floor(lam.seconds / 60)}m ${lam.seconds % 60}s` : "–", "run time (max 15m)"],
+    [lam.used_mb ? `${lam.used_mb} / ${lam.memory_mb} MB` : "–", "memory used"], [`$${cost.toFixed(2)}`, `model cost, ${month}`], [String(last.errors.length), "sources with errors"]];
+  $("sysops").innerHTML = `
+    <p class="lede">Last run: <b>${last.day}</b>${last.posted ? "" : " · the Slack message was not sent"}. Model cost from the tokens counted by each run at the public Bedrock price; Lambda, Scheduler and S3 stay within a few cents.</p>
+    <div class="stats">${tiles.map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>
+    <div class="charts">
+      <div class="chart"><h4>Postings read per day</h4>${barChart(runs, r => r.postings, {fmt: fmtN, aria: "Postings read per day"})}</div>
+      <div class="chart"><h4>Run time (seconds)</h4>${barChart(runs, r => r.lambda && r.lambda.seconds, {fmt: v => `${v}s`, limit: 900, limitLabel: "timeout 900s", aria: "Run time per day against the 900 second timeout"})}</div>
+      <div class="chart"><h4>New offers assessed by the model</h4>${barChart(runs, r => r.new, {fmt: fmtN, aria: "New offers assessed per day"})}</div>
+      <div class="chart"><h4>Model cost per day (USD)</h4>${barChart(runs, r => r.cost, {fmt: v => `$${(v || 0).toFixed(3)}`, aria: "Model cost per day in US dollars"})}</div>
+    </div>
+    <h3>Every run</h3>
+    <div class="tablewrap"><table class="runs"><thead><tr><th>Day</th><th>Companies</th><th>Postings</th><th>Relevant</th><th>New</th><th>Run time</th><th>Memory</th><th>Tokens in / out</th><th>Cost</th><th style="text-align:left">Errors</th></tr></thead><tbody>
+    ${runs.slice().reverse().map(r => `<tr><td>${r.day}</td><td>${fmtN(r.companies)}</td><td>${fmtN(r.postings)}</td><td>${fmtN(r.relevant)}</td><td>${fmtN(r.new)}</td>
+      <td>${r.lambda ? r.lambda.seconds + "s" : "–"}</td><td>${r.lambda ? `${r.lambda.used_mb} / ${r.lambda.memory_mb} MB` : "–"}</td>
+      <td>${r.tokens ? `${fmtN(r.tokens.input)} / ${fmtN(r.tokens.output)}` : "–"}</td><td>${r.cost != null ? "$" + r.cost.toFixed(3) : "–"}</td>
+      <td class="errs">${r.errors.map(e => esc(e.split(":")[0])).join(", ")}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+function renderSystem(){ sysTab === "arch" ? renderArch() : renderOps(); }
+document.querySelectorAll("[data-sys]").forEach(b => b.addEventListener("click", () => {
+  sysTab = b.dataset.sys;
+  document.querySelectorAll("[data-sys]").forEach(c => c.setAttribute("aria-selected", String(c === b)));
+  $("sysarch").hidden = sysTab !== "arch"; $("sysops").hidden = sysTab !== "ops";
+  renderSystem();
+}));
+document.querySelectorAll("[data-archlvl]").forEach(b => b.addEventListener("click", () => {
+  archDetail = b.dataset.archlvl === "detail";
+  document.querySelectorAll("[data-archlvl]").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+  renderArch();
+}));
+
+/* ---------- sections as tabs ---------- */
+const TABS = ["offers", "review", "later", "manual", "companies", "stats", "system"];
+let currentTab = "";
+function renderOpen(){
+  if (currentTab === "review") renderReview();
+  if (currentTab === "later") renderLater();
+  if (currentTab === "companies") render();
+  if (currentTab === "system") renderSystem();
+}
+function showTab(id){
+  if (!TABS.includes(id)) id = "offers";
+  const changed = currentTab !== id;
+  currentTab = id;
+  if (changed) renderOpen();
+  document.querySelectorAll("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== id);
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === id ? "page" : "false"));
+  try { localStorage.setItem("kestrel-tab", id); } catch (e) {}
+  try { history.replaceState(null, "", "#" + id); } catch (e) {}
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+let firstTab = location.hash.slice(1);
+if (!TABS.includes(firstTab)) { try { firstTab = localStorage.getItem("kestrel-tab") || "offers"; } catch (e) { firstTab = "offers"; } }
+
+/* ---------- stats ---------- */
+let dataset = "offers";
+const PRESETS = {
+  offers:   {rows: ["Model decision"], cols: ["Your verdict"]},
+  tags:     {rows: ["Tag"], cols: ["Kind"]},
+  lifetime: {rows: ["Company"], cols: ["Age band"]},
+};
+function verdictOf(fp){ return labels[fp]?.verdict || "unlabelled"; }
+function statRows(ds){
+  if (ds === "offers") return STATS.offers.map(r => ({...r, "Your verdict": verdictOf(r.fingerprint),
+    "Your reasons": (labels[r.fingerprint]?.reasons || []).join(", ") || "none",
+    "Already applied": labels[r.fingerprint]?.already_applied ? "yes" : "no"}));
+  if (ds === "tags"){
+    const byFp = Object.fromEntries(STATS.offers.map(r => [r.fingerprint, r]));
+    const rows = STATS.tags.map(r => ({...r, "Your verdict": verdictOf(r.fingerprint)}));
+    for (const [fp, l] of Object.entries(labels)){
+      const o = byFp[fp]; if (!o) continue;
+      for (const t of l.reasons || []) rows.push({fingerprint: fp, Company: o.Company, Kind: "Your reason", Tag: t,
+        "Model decision": o["Model decision"], "Score band": o["Score band"], "Your verdict": l.verdict || "unlabelled"});
+    }
+    return rows;
+  }
+  return STATS.lifetime;
+}
+function kpis(){
+  const offers = STATS.offers, assessed = offers.filter(r => r["Model decision"] !== "not assessed");
+  const above = assessed.filter(r => r["Model decision"] !== "Discard").length;
+  const discards = assessed.filter(r => r["Model decision"] === "Discard");
+  const language = discards.filter(r => ["native_required", "fluent_required"].includes(r.Language)).length;
+  const labelled = offers.filter(r => labels[r.fingerprint]?.verdict);
+  const yes = labelled.filter(r => labels[r.fingerprint].verdict === "yes").length;
+  const old = STATS.lifetime.filter(r => r["Still open"] === "yes" && r["Span days"] >= 60).length;
+  const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "–";
+  $("kpis").innerHTML = [
+    [STATS.read_latest ?? "–", "postings read on the last run"], [offers.length, "relevant offers"],
+    [assessed.length, "assessed by the model"], [above, "Apply or Consider"],
+    [pct(language, discards.length), "of model discards are for the local language"],
+    [`${yes} / ${labelled.length}`, "your Yes / labelled"],
+    [STATS.days ? old : "–", "postings open 60+ days"],
+  ].map(([v,l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+function pivot(){
+  kpis();
+  const note = $("pivotnote");
+  if (!(window.jQuery && jQuery.fn.pivotUI)){ note.hidden = false; note.textContent = "The pivot table library could not be loaded on this view."; return; }
+  const rows = statRows(dataset);
+  note.hidden = rows.length > 0;
+  if (!rows.length) note.textContent = dataset === "lifetime" ? "Presence tracking starts with the next daily run." : "No data yet.";
+  jQuery("#pivot").pivotUI(rows, {...PRESETS[dataset], hiddenAttributes: ["fingerprint"],
+    unusedAttrsVertical: false, menuLimit: 1000}, true);
+}
+document.querySelectorAll("[data-ds]").forEach(b => b.addEventListener("click", () => {
+  dataset = b.dataset.ds;
+  document.querySelectorAll("[data-ds]").forEach(c => c.setAttribute("aria-pressed", String(c === b)));
+  pivot();
+}));
+let pivotReady = false;
+// Loaded from script, in order, without inline onload attributes (a strict viewer may block those).
+const PIVOT_LIBS = ["https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js",
+                    "https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.13.2/jquery-ui.min.js",
+                    "https://cdnjs.cloudflare.com/ajax/libs/pivottable/2.23.0/pivot.min.js"];
+function loadScript(src){
+  return new Promise((ok, fail) => {
+    const el = document.createElement("script");
+    el.src = src; el.async = false;
+    el.addEventListener("load", ok); el.addEventListener("error", () => fail(new Error(src)));
+    document.head.appendChild(el);
+  });
+}
+(async () => {
+  try { for (const src of PIVOT_LIBS) await loadScript(src); pivotReady = !!(window.jQuery && jQuery.fn.pivotUI); }
+  catch (e) { pivotReady = false; }
+  pivot();
+})();
+
+$("b-companies").textContent = COMPANIES.length;
+facetsInit(); orender(); kpis(); stats(); renderManual(); renderLater(); reviewCount(); showTab(firstTab); connect();
+</script>

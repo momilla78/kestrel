@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars and fill in your own values. Keep terraform.tfvars and backend.hcl
+# out of version control: they name your account (both are in .gitignore).
+account_id        = "111122223333"
+region            = "eu-central-1"
+schedule_timezone = "Europe/Amsterdam"
+# The model is your choice; there is no default. Examples: an Anthropic model through an
+# inference profile ("eu.anthropic.claude-haiku-4-5-20251001-v1:0") or an open-weight model
+# ("openai.gpt-oss-120b-1:0"). Empty ("") switches the assessment off.
+model_profile = "<bedrock model or inference profile id>"

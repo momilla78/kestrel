@@ -1,0 +1,50 @@
+# --- Sensitive files: never commit ---
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*secret*
+*password*
+config/secrets.*
+
+# --- Python ---
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# --- Terraform ---
+# .terraform.lock.hcl IS committed on purpose (provider pinning).
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+*.auto.tfvars
+# Name the deployer's account: kept out (examples: terraform.tfvars.example)
+terraform.tfvars
+backend.hcl
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Videos: they live on the website, not in this repository (size, and metadata such as
+# date, device and location)
+*.mp4
+*.webm
+*.mov
+*.m4v

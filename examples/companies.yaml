@@ -1,0 +1,83 @@
+# Company register — sample.
+#
+# Well-known companies with public job boards, one or two per supported ATS. It is a sample to
+# show the format, not a recommendation: build your own list. Board slugs follow each company's
+# public careers URL and were not checked against the live boards: run
+# `python -m kestrel.fetch --register examples/companies.yaml` once and fix any that fail.
+#
+# Fields:
+#   name      shown in the recap
+#   status    "✅" read every day, "❌" kept for the record but not read
+#   ats       which reader: ashby, greenhouse, lever, personio, teamtailor, workday, amazon,
+#             google, microsoft; or "blocked" (robots.txt or anti-bot protection: never read)
+#             or "manual" (no public feed: watched by hand)
+#   ats_slug  the board's id on that ATS (format in the reader's docstring, src/kestrel/ats/)
+#   reason    why it is on the list, or why not read
+#   not_yet   optional: liked, but not for now. Read daily and reported apart every two weeks
+
+companies:
+  - name: "Stripe"
+    status: "✅"
+    ats: greenhouse
+    ats_slug: stripe
+    reason: "Large platform and infrastructure teams, remote roles in Europe"
+  - name: "Datadog"
+    status: "✅"
+    ats: greenhouse
+    ats_slug: datadog
+    reason: "Observability product: SRE and platform roles"
+  - name: "Notion"
+    status: "✅"
+    ats: ashby
+    ats_slug: notion
+    reason: "Infrastructure team on AWS"
+  - name: "Linear"
+    status: "✅"
+    ats: ashby
+    ats_slug: linear
+    reason: "Remote-first, small platform team"
+  - name: "Spotify"
+    status: "✅"
+    ats: lever
+    ats_slug: spotify
+    reason: "Platform engineering and developer experience at scale"
+  - name: "Palantir"
+    status: "✅"
+    ats: lever
+    ats_slug: palantir
+    reason: "Infrastructure roles in European offices"
+  - name: "NVIDIA"
+    status: "✅"
+    ats: workday
+    ats_slug: nvidia.wd5/NVIDIAExternalCareerSite
+    reason: "Cloud infrastructure roles; Workday is read slowly on purpose"
+  - name: "Google"
+    status: "✅"
+    ats: google
+    ats_slug: "Amsterdam, Netherlands | site reliability; platform engineer"
+    reason: "SRE roles"
+  - name: "Microsoft"
+    status: "✅"
+    ats: microsoft
+    ats_slug: Netherlands
+    reason: "Azure infrastructure roles"
+  - name: "Amazon Web Services"
+    status: "✅"
+    ats: amazon
+    ats_slug: NLD
+    reason: "Cloud infrastructure roles"
+  - name: "Example Robotics"
+    status: "❌"
+    ats: personio
+    ats_slug: example-robotics
+    reason: "Fictional entry showing the Personio format (slug = the jobs.personio.de sub-domain)"
+  - name: "Example Studio"
+    status: "❌"
+    ats: teamtailor
+    ats_slug: careers.example.com
+    reason: "Fictional entry showing the Teamtailor format (slug = the careers site host name)"
+  - name: "Example Bank"
+    status: "✅"
+    ats: manual
+    ats_slug: example-bank
+    reason: "Fictional entry: no public job feed, watched by hand"

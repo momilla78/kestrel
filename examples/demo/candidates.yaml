@@ -1,0 +1,190 @@
+# Candidates of the research rounds, for the offline demo (docs/discovery.md). Every company,
+# site, link and figure here is fictional. The page rates each one in code from the levels below
+# and the criteria in profile.yaml (company_rating); the register says what was decided so far.
+
+candidates:
+  - name: "Brindlewave"
+    website: brindlewave.example.com
+    area: "Developer tools · Amsterdam"
+    summary: "CI and preview environments for product teams"
+    why: "Platform team owns a large Kubernetes fleet on AWS; hires senior platform engineers twice a year."
+    risk: "Series B: runway depends on the next round."
+    ats: greenhouse
+    board: brindlewave
+    rating:
+      rated: "2026-11-28"
+      how: sources
+      sector: {level: strong, evidence: "Builds developer infrastructure: the core of the target roles", src: "https://brindlewave.example.com/about"}
+      growth: {level: strong, evidence: "Headcount up about 40% in a year on its own careers page", src: "https://brindlewave.example.com/careers"}
+      english: {level: strong, evidence: "Engineering handbook and all postings in English", src: "https://brindlewave.example.com/handbook"}
+      home: {level: strong, evidence: "Headquarters and platform team in Amsterdam", src: "https://brindlewave.example.com/contact"}
+  - name: "Quorvia"
+    website: quorvia.example.com
+    area: "Data infrastructure · remote EMEA"
+    summary: "Managed streaming and data pipelines"
+    why: "SRE and platform roles open to remote within EMEA; strong on-call culture."
+    risk: "Remote-first: no office in the Netherlands."
+    ats: ashby
+    board: quorvia
+    rating:
+      rated: "2026-11-28"
+      how: sources
+      sector: {level: strong, evidence: "Runs data infrastructure for customers", src: "https://quorvia.example.com/product"}
+      growth: {level: medium, evidence: "Steady hiring, no recent funding news"}
+      english: {level: strong, evidence: "Company language English", src: "https://quorvia.example.com/careers"}
+      home: {level: medium, evidence: "Remote within EMEA, Dutch payroll possible"}
+  - name: "Lumafen"
+    website: lumafen.example.com
+    area: "Payments · Amsterdam"
+    summary: "Card acquiring for online shops"
+    why: "Large AWS estate, infrastructure team in Amsterdam."
+    risk: "Regulated: change processes are heavy."
+    ats: lever
+    board: lumafen
+    rating:
+      rated: "2026-11-28"
+      how: sources
+      sector: {level: medium, evidence: "Fintech: platform work, product far from infrastructure"}
+      growth: {level: strong, evidence: "Expanding to Latin America this year", src: "https://lumafen.example.com/news"}
+      english: {level: strong, evidence: "All postings and the handbook in English"}
+      home: {level: strong, evidence: "Office in Amsterdam"}
+  - name: "Tidewren"
+    website: tidewren.example.com
+    area: "Logistics software · Rotterdam"
+    summary: "Route planning for freight carriers"
+    why: "Small SRE team, hybrid in the Randstad."
+    risk: "Some teams work in Dutch."
+    ats: personio
+    board: tidewren
+    rating:
+      rated: "2026-11-28"
+      how: judgement
+      sector: {level: medium, evidence: "Software company, infrastructure is a support function"}
+      growth: {level: medium, evidence: "Hiring at a steady pace"}
+      english: {level: medium, evidence: "Postings in English, some teams in Dutch"}
+      home: {level: strong, evidence: "Rotterdam office, hybrid"}
+  - name: "Okkalo"
+    website: okkalo.example.com
+    area: "Health tech · Amsterdam"
+    summary: "Scheduling software for clinics"
+    why: "Fast-growing platform team in Amsterdam."
+    risk: "Mostly junior and sales roles open today."
+    ats: teamtailor
+    board: careers.okkalo.example.com
+    screen: {verdict: no_role, how: code, evidence: "No senior platform role on its board today", url: "https://okkalo.example.com/careers"}
+    rating:
+      rated: "2026-11-28"
+      how: sources
+      sector: {level: weak, evidence: "Health software, infrastructure is small"}
+      growth: {level: strong, evidence: "Doubled headcount in a year"}
+      english: {level: strong, evidence: "English at work"}
+      home: {level: strong, evidence: "Amsterdam office"}
+  - name: "Veskaro"
+    website: veskaro.example.com
+    area: "Cloud · Amsterdam"
+    summary: "Regional cloud provider"
+    why: "Cloud and platform engineering are the product."
+    risk: "Workday board: only the Netherlands and remote are read."
+    ats: workday
+    board: veskaro.wd3/Careers
+    rating:
+      rated: "2026-11-28"
+      how: sources
+      sector: {level: strong, evidence: "Cloud infrastructure is the product"}
+      growth: {level: medium, evidence: "Stable, a few openings a month"}
+      english: {level: strong, evidence: "English at work"}
+      home: {level: strong, evidence: "Amsterdam region team"}
+  - name: "Marrowfield"
+    website: marrowfield.example.com
+    area: "Energy software · Utrecht"
+    summary: "Grid balancing software for utilities"
+    why: "Strong platform team, interesting domain."
+    risk: "Dutch at C1 asked in most teams."
+    ats: greenhouse
+    board: marrowfield
+    rating:
+      rated: "2026-11-28"
+      how: sources
+      sector: {level: strong, evidence: "Builds its own platform on Kubernetes"}
+      growth: {level: strong, evidence: "New funding round this year"}
+      english: {level: weak, evidence: "Most postings ask for Dutch at C1"}
+      home: {level: medium, evidence: "Utrecht office, two days a week"}
+  - name: "Ondrel"
+    website: ondrel.example.com
+    area: "Mobility · Amsterdam"
+    summary: "Fleet software for e-scooter operators"
+    why: "Platform team in Amsterdam, English at work."
+    risk: "Careers portal without a public feed: watched by hand."
+    ats: manual
+    manual: {careers: "https://ondrel.example.com/careers", why_not: "Own portal, no public job feed"}
+    rating:
+      rated: "2026-11-28"
+      how: sources
+      sector: {level: medium, evidence: "Software with a large device fleet"}
+      growth: {level: strong, evidence: "Expanding to three new cities"}
+      english: {level: strong, evidence: "English at work"}
+      home: {level: strong, evidence: "Amsterdam headquarters"}
+  - name: "Feyhaven"
+    website: feyhaven.example.com
+    area: "IT consultancy · Amsterdam"
+    summary: "Cloud consultancy for enterprises"
+    why: "Many cloud roles."
+    risk: "Client-site work, no product team."
+    ats: ashby
+    board: feyhaven
+    rating:
+      rated: "2026-11-21"
+      how: judgement
+      sector: {level: weak, evidence: "Consultancy, not a product company"}
+      growth: {level: medium, evidence: "Hiring steadily"}
+      english: {level: medium, evidence: "Mixed Dutch and English"}
+      home: {level: strong, evidence: "Amsterdam office"}
+  # Proposed by the last round, not decided yet: they wait on the Review companies section.
+  - name: "Quillmarsh"
+    website: quillmarsh.example.com
+    area: "Developer tools · Amsterdam"
+    summary: "Feature flags and progressive delivery"
+    why: "Platform team of eight, hires senior engineers; English at work."
+    risk: "Seed stage."
+    ats: ashby
+    board: quillmarsh
+    screen: {verdict: keep, how: code, evidence: "2 platform roles open in Amsterdam on its board", url: "https://quillmarsh.example.com/careers"}
+    rating:
+      rated: "2026-12-05"
+      how: sources
+      sector: {level: strong, evidence: "Developer infrastructure product", src: "https://quillmarsh.example.com/product"}
+      growth: {level: strong, evidence: "Team doubled this year", src: "https://quillmarsh.example.com/blog/hiring"}
+      english: {level: strong, evidence: "English at work", src: "https://quillmarsh.example.com/careers"}
+      home: {level: strong, evidence: "Amsterdam office", src: "https://quillmarsh.example.com/contact"}
+  - name: "Kittlewick"
+    website: kittlewick.example.com
+    area: "Retail tech · Utrecht"
+    summary: "Inventory forecasting for supermarkets"
+    why: "Cloud migration under way: platform roles likely next year."
+    risk: "No platform role open today."
+    ats: greenhouse
+    board: kittlewick
+    screen: {verdict: not_yet, how: agent, evidence: "Migration announced, roles expected in spring"}
+    rating:
+      rated: "2026-12-05"
+      how: judgement
+      sector: {level: medium, evidence: "Software product, infrastructure growing"}
+      growth: {level: strong, evidence: "New funding round"}
+      english: {level: medium, evidence: "Engineering in English, the rest in Dutch"}
+      home: {level: medium, evidence: "Utrecht office, two days a week"}
+  - name: "Thornquay"
+    website: thornquay.example.com
+    area: "Gaming · Remote"
+    summary: "Mobile games studio"
+    why: "Backend roles, some infrastructure."
+    risk: "Infrastructure outsourced to a managed provider."
+    ats: lever
+    board: thornquay
+    screen: {verdict: drop, how: agent, evidence: "Infrastructure is outsourced: no platform team to join"}
+    rating:
+      rated: "2026-12-05"
+      how: judgement
+      sector: {level: weak, evidence: "Games, infrastructure outsourced"}
+      growth: {level: medium, evidence: "Stable"}
+      english: {level: strong, evidence: "English at work"}
+      home: {level: weak, evidence: "Remote, no Dutch entity"}

@@ -1,0 +1,85 @@
+# Structured part of the sample search profile: what the code applies before and after the
+# model. Fictional sample ("Alex", see criteria.md): replace it with your own.
+#
+# Patterns are Python regular expressions, matched case-insensitively.
+
+# How the assessment prompt names the candidate.
+candidate: Alex
+
+# Step 3 of the funnel, the filter in code: a title must match `target` and none of `ignore`.
+titles:
+  target:
+    - platform\s+engineer
+    - site\s+reliability|\bsre\b
+    - infrastructure\s+engineer
+    - cloud\s+(platform\s+)?engineer
+    - devops
+    - developer\s+(experience|productivity)
+    - kubernetes
+  ignore:
+    entry level: \bintern(ship)?\b|trainee|\bjunior\b|graduate|apprentice|working\s+student
+    other engineering: front[\s-]?end|mobile|\bios\b|android|data\s+scien|machine\s+learning\s+research
+    people management: engineering\s+manager|head\s+of|director|\bvp\b
+    sales and support: account\s+executive|sales|support\s+(engineer|specialist)|help\s*desk
+
+# Where the candidate can work. Places, best first: home, remote in the home country, remote
+# EU/EMEA, home country outside home, elsewhere in Europe, unknown, outside Europe. The last three
+# that are "out of reach" (home country outside home, Europe, outside) are dropped before the model.
+location:
+  home:
+    label: Amsterdam area
+    pattern: amsterdam|amstelveen|haarlem|hoofddorp|schiphol|zaandam
+  country:
+    label: Netherlands
+    # The country's own names: a location that is only this ("Netherlands", "Acme Netherlands")
+    # means hiring anywhere in the country, read as remote in the country.
+    names: netherlands|nederland|\bnld?\b
+    # Other places in the country (outside home).
+    places: rotterdam|utrecht|the\s+hague|den\s+haag|eindhoven|groningen|leiden|delft
+
+# Language rules (criteria.md §5 B1), applied in code because a model can quote a requirement and
+# still misread it.
+language:
+  local:
+    name: Dutch
+    pattern: dutch|nederlands
+    # Words, in the local language, that mean the language is required at a high level.
+    fluent: vloeiend|uitstekend|zeer\s+goed
+    native: moedertaal
+    # Words, in the local language, that mean "a plus, not required".
+    plus: pluspunt|een\s+pre|voordeel
+  # Languages that, when the posting asks for them, waive the local-language rule: the candidate
+  # speaks them and the employer is hiring for them.
+  waivers:
+    - name: Spanish
+      pattern: spanish|español|espanol|castellano
+
+# Fixed vocabularies, so the statistics can count them. Extend freely: a new tag only adds a value.
+vocabulary:
+  role_families: [platform, sre, infrastructure, cloud, devops, developer_experience, other]
+  gap_tags: [local_language_fluent, local_language_native, on_premise, specific_domain,
+             people_management, heavy_travel, too_junior, location, temporary_contract]
+  strength_tags: [kubernetes, terraform, aws, ci_cd, observability, incident_response,
+                  cost_optimisation, migration, developer_platform, mentoring, spanish_language]
+
+thresholds:
+  apply: 75
+  consider: 60
+
+# Optional. Salary never reaches the model: salary lines are removed from the posting text. When
+# a yearly figure in those lines is below this floor, the offer gets the label "salary probably
+# not worth it". Leave it out to switch the label off.
+pay_floor: 55000
+
+# Optional. How the companies proposed by a research round are rated on the page (sections
+# Review companies and All companies; docs/discovery.md). The research agents rate each criterion
+# strong, medium or weak, with evidence; the code adds strong 3, medium 2, weak 1 and puts the
+# company in Priority from `priority` points, in Monitor from `monitor`, in Low below.
+company_rating:
+  criteria:
+    sector: Sector
+    growth: Growth
+    english: English at work
+    home: Amsterdam presence
+  priority: 11
+  monitor: 10

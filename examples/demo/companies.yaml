@@ -1,0 +1,51 @@
+# Company register of the offline demo: the invented companies of the sample postings, plus a few
+# that show the other states (parked, watched by hand, rejected). Same format as
+# examples/companies.yaml. Every name, site and link here is fictional.
+
+companies:
+  - name: "Brindlewave"
+    status: "✅"
+    ats: greenhouse
+    ats_slug: brindlewave
+    reason: "Developer platform, platform team in Amsterdam"
+  - name: "Quorvia"
+    status: "✅"
+    ats: ashby
+    ats_slug: quorvia
+    reason: "Data infrastructure, remote within EMEA"
+  - name: "Lumafen"
+    status: "✅"
+    ats: lever
+    ats_slug: lumafen
+    reason: "Payments, large AWS estate"
+  - name: "Tidewren"
+    status: "✅"
+    ats: personio
+    ats_slug: tidewren
+    reason: "Logistics software, hybrid in the Randstad"
+  - name: "Okkalo"
+    status: "✅"
+    ats: teamtailor
+    ats_slug: careers.okkalo.example.com
+    reason: "Health tech scale-up in Amsterdam"
+  - name: "Veskaro"
+    status: "✅"
+    ats: workday
+    ats_slug: veskaro.wd3/Careers
+    reason: "Cloud provider, Amsterdam region team"
+  - name: "Marrowfield"
+    status: "✅"
+    ats: greenhouse
+    ats_slug: marrowfield
+    reason: "Energy software, strong platform team"
+    not_yet: "Dutch at C1 in most teams today; look again in spring"
+  - name: "Ondrel"
+    status: "✅"
+    ats: manual
+    ats_slug: ondrel
+    reason: "Own careers portal without a public feed"
+  - name: "Feyhaven"
+    status: "❌"
+    ats: ashby
+    ats_slug: feyhaven
+    reason: "Consultancy: client-site work, no product team"

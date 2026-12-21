@@ -353,3 +353,55 @@ class RecapEveryThreeDays(unittest.TestCase):
                                        post("Site Reliability Engineer", url="https://x/2")], decision="Apply")
         self.assertIn("Site Reliability Engineer", text)
         self.assertEqual(self.store.load("meta.json")["last_recap"], "2026-11-22")
+
+
+class WritesOnlyWhatTheRoleAllows(unittest.TestCase):
+    """The daily role may PutObject only on the keys listed in main.tf (statement WriteState).
+    Every key a run writes, on every path (baseline, model, queue, parked summary), must match."""
+    MAIN_TF = Path(__file__).resolve().parents[1] / "infra" / "terraform" / "main.tf"
+
+    def allowed(self) -> list[str]:
+        import re
+        tf = self.MAIN_TF.read_text(encoding="utf-8")
+        block = re.search(r'sid\s*=\s*"WriteState".*?resources\s*=\s*\[for key in \[(.*?)\]', tf, re.S)
+        self.assertIsNotNone(block, "WriteState statement not found in main.tf")
+        return re.findall(r'"([^"]+)"', block.group(1))
+
+    def test_every_key_written_is_in_the_write_list_and_criteria_never_is(self):
+        from fnmatch import fnmatchcase
+
+        class Recording(DirStore):
+            def save(self, key, value):
+                written.add(key)
+                super().save(key, value)
+
+        written: set[str] = set()
+        with tempfile.TemporaryDirectory() as d:
+            store = Recording(Path(d))
+            sent: list[str] = []
+            parked = frozenset({"Globex"})
+            calls = iter(range(1000))
+
+            def ev(p):  # the second call of each run fails: an error is stored too
+                return {"error": "HTTP 500"} if next(calls) % 2 else assessment(80)
+
+            postings = [post("Senior Platform Engineer"), post("Cloud Engineer", company="Globex", url="https://x/9")]
+            counts = {"Acme Cloud": 1, "Globex": 1}
+            run(store, postings, [], counts, "2026-12-01", sent.append, parked=parked)  # baseline
+            for day in range(2, 18):
+                postings.append(post(f"Platform Engineer {day}", url=f"https://x/{day}"))
+                left = iter([1000, 60] * 50)  # out of time every other posting: the queue is used
+                run(store, postings, ["Initech: HTTP 500"], counts | {"Initech": None}, f"2026-12-{day:02d}",
+                    sent.append, evaluator=ev, time_left=lambda left=left: next(left), parked=parked)
+            self.assertTrue(any("Not yet" in m for m in sent))  # the parked summary path ran
+
+        allowed = self.allowed()
+        self.assertNotIn("criteria.md", allowed)
+        for prefix in ("seen.json", "meta.json", "sources.json", "offers/", "presence/", "runs/"):
+            self.assertTrue(any(k.startswith(prefix) for k in written), f"no write under {prefix}")
+        for key in sorted(written):
+            self.assertTrue(any(fnmatchcase(key, pattern) for pattern in allowed), f"{key} is not in WriteState")
+        self.assertRegex(self.MAIN_TF.read_text(encoding="utf-8"),
+                         r'sid\s*=\s*"NeverWriteCriteria"\s*effect\s*=\s*"Deny"\s*'
+                         r'actions\s*=\s*\[[^\]]*"s3:PutObject"[^\]]*\]\s*'
+                         r'resources\s*=\s*\["\$\{aws_s3_bucket\.data\.arn\}/criteria\.md"\]')

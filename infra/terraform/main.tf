@@ -108,9 +108,33 @@ resource "aws_iam_role" "lambda" {
 
 data "aws_iam_policy_document" "lambda" {
   statement {
-    sid       = "StateAndArchive"
-    actions   = ["s3:GetObject", "s3:PutObject"]
+    sid       = "ReadStateAndArchive"
+    actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.data.arn}/*"]
+  }
+
+  # Only the keys the daily run writes (src/kestrel/daily.py; tests/test_daily.py checks every
+  # key it writes against this list). A bug or a hostile posting cannot overwrite anything else.
+  statement {
+    sid     = "WriteState"
+    actions = ["s3:PutObject"]
+    resources = [for key in [
+      "seen.json",
+      "sources.json",
+      "meta.json",
+      "offers/*.json",
+      "presence/*.json",
+      "runs/*.json",
+    ] : "${aws_s3_bucket.data.arn}/${key}"]
+  }
+
+  # criteria.md on the bucket replaces the packaged criteria (handler.py): the function reads it
+  # and must never be able to change what it is judged by, even if the list above grows.
+  statement {
+    sid       = "NeverWriteCriteria"
+    effect    = "Deny"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.data.arn}/criteria.md"]
   }
 
   # Without ListBucket a missing key answers AccessDenied instead of NoSuchKey.

@@ -125,6 +125,8 @@ These constraints are the point, not a limitation:
 - **Few, spaced requests**: at least 2 s between two requests to the same host, up to 60 s for
   the slowest boards, and one error stops that company for the day.
 - **Salary never reaches the model**, and postings stay in your AWS account.
+- **Least privilege.** The daily function may write only its own state keys in the bucket, and
+  is explicitly denied writing `criteria.md`, the file it is judged by.
 
 ## Setup
 

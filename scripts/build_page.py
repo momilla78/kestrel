@@ -93,35 +93,42 @@ def rate(rating: dict | None, prof) -> dict:
             | {"rated": str(rating.get("rated") or ""), "how": str(rating.get("how") or "")}}
 
 
+def _candidate_row(i: int, c, prof) -> dict:
+    """A research candidate as the page shows it: text fields, class, and only https links."""
+    if not isinstance(c, dict) or not c.get("name"):
+        sys.exit(f"candidate {i}: missing name")
+    row = {"name": str(c["name"])} | {k: str(c.get(k) or "") for k in CANDIDATE_TEXT}
+    row |= rate(c.get("rating"), prof)
+    screen = c.get("screen") or {}
+    if screen.get("verdict"):
+        row["screen"] = {"verdict": str(screen["verdict"]), "how": str(screen.get("how") or ""),
+                         "evidence": str(screen.get("evidence") or ""), "url": _https(screen.get("url"))}
+    manual = c.get("manual") or {}
+    if _https(manual.get("careers")):
+        row["manual"] = {"careers": manual["careers"], "why_not": str(manual.get("why_not") or "")}
+    return row
+
+
+def _apply_register(row: dict, c: dict) -> None:
+    """The register is the truth: the decision, and approved but not readable."""
+    row["decision"] = c.get("status", "")
+    row["blocked"] = c.get("ats") in ("blocked", "manual")
+    if c.get("ats") == "manual" and "manual" not in row:
+        row["manual"] = {"careers": "", "why_not": str(c.get("reason") or "no public job feed")}
+
+
 def companies_data(register: list[dict], candidates: list[dict], prof) -> tuple[list[dict], list[dict]]:
     """Every company the page knows: the research candidates, rated, joined with the register,
     which holds the decision taken so far. Returns the rows and the parked (not yet) companies."""
-    entry = {c["name"]: c for c in register}
-    rows, seen = [], set()
-    for i, c in enumerate(candidates):
-        if not isinstance(c, dict) or not c.get("name"):
-            sys.exit(f"candidate {i}: missing name")
-        row = {"name": str(c["name"])} | {k: str(c.get(k) or "") for k in CANDIDATE_TEXT}
-        row |= rate(c.get("rating"), prof)
-        screen = c.get("screen") or {}
-        if screen.get("verdict"):
-            row["screen"] = {"verdict": str(screen["verdict"]), "how": str(screen.get("how") or ""),
-                             "evidence": str(screen.get("evidence") or ""), "url": _https(screen.get("url"))}
-        manual = c.get("manual") or {}
-        if _https(manual.get("careers")):
-            row["manual"] = {"careers": manual["careers"], "why_not": str(manual.get("why_not") or "")}
-        rows.append(row)
-        seen.add(row["name"])
+    rows = [_candidate_row(i, c, prof) for i, c in enumerate(candidates)]
+    seen = {row["name"] for row in rows}
     for c in register:  # listed without a research round: shown, not rated
         if c["name"] not in seen:
             rows.append({"name": c["name"], "why": str(c.get("reason") or ""), "ats": str(c.get("ats") or ""),
                          "board": str(c.get("ats_slug") or ""), "tier": "U"})
-    for row in rows:  # the register is the truth: decision, and approved but not readable
-        c = entry.get(row["name"], {})
-        row["decision"] = c.get("status", "")
-        row["blocked"] = c.get("ats") in ("blocked", "manual")
-        if c.get("ats") == "manual" and "manual" not in row:
-            row["manual"] = {"careers": "", "why_not": str(c.get("reason") or "no public job feed")}
+    entry = {c["name"]: c for c in register}
+    for row in rows:
+        _apply_register(row, entry.get(row["name"], {}))
     rows.sort(key=lambda r: (r["tier"] == "U", -r.get("score", 0), r["name"].lower()))
     parked = [{"company": c["name"], "note": str(c["not_yet"])}
               for c in register if c.get("not_yet") and c.get("status") == "✅"]
@@ -146,22 +153,20 @@ def main() -> None:
     build(args.offers, args.history, args.runs, args.register, args.output, args.candidates)
 
 
-def build(offers_path: pathlib.Path, history_path: pathlib.Path | None, runs_path: pathlib.Path | None,
-          register: pathlib.Path, output: pathlib.Path, candidates_path: pathlib.Path | None = None) -> None:
+def _yaml_list(path: pathlib.Path, key: str) -> list:
     import yaml
 
-    companies = (yaml.safe_load(register.read_text(encoding="utf-8")) or {}).get("companies") or []
-    candidates = []
-    if candidates_path and candidates_path.exists():
-        candidates = (yaml.safe_load(candidates_path.read_text(encoding="utf-8")) or {}).get("candidates") or []
-    prof = profile.load()
-    data, parked = companies_data(companies, candidates, prof)
-    page_profile = {"criteria": dict(prof.company_criteria), "language": prof.language, "home": prof.home_label}
-    offers = _offers(offers_path)
-    raw = json.loads(offers_path.read_text(encoding="utf-8"))
-    history = json.loads(history_path.read_text(encoding="utf-8")) if history_path else {"seen": {}, "presence": {}}
+    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get(key) or []
+
+
+def _json(path: pathlib.Path | None, default):
+    return json.loads(path.read_text(encoding="utf-8")) if path else default
+
+
+def _stats(raw: list[dict], history: dict) -> dict:
+    """The Stats section, with place labels as on the offers section."""
     names = place_labels()
-    for r in raw:  # place labels, as on the offers section
+    for r in raw:
         r["place"] = names.get(r.get("place", ""), r.get("place", ""))
     stats = {"offers": offer_rows(raw, history["seen"]), "tags": tag_rows(raw),
              "lifetime": lifetime_rows(history["presence"]),
@@ -169,21 +174,40 @@ def build(offers_path: pathlib.Path, history_path: pathlib.Path | None, runs_pat
              "days": len(history["presence"])}
     for row in stats["lifetime"]:
         row["Place"] = names.get(row["Place"], row["Place"])
+    return stats
 
-    runs = json.loads(runs_path.read_text(encoding="utf-8")) if runs_path else {}
-    system = {"runs": [_run_row(day, r, history["presence"]) for day, r in sorted(runs.items())],
-              "readers": dict(collections.Counter(c["ats"] for c in companies if c.get("status") == "✅")),
-              "price": PRICE}
 
-    html = (TEMPLATE.read_text(encoding="utf-8")
-            .replace("__COMPANIES__", _script_json(data))
-            .replace("__PARKED__", _script_json(parked))
-            .replace("__PROFILE__", _script_json(page_profile))
-            .replace("__OFFERS__", _script_json(offers))
-            .replace("__STATS__", _script_json(stats))
-            .replace("__SYSTEM__", _script_json(system))
-            .replace("__DATE__", datetime.date.today().isoformat()))
-    output.write_text(html, encoding="utf-8")
+def _system(runs: dict, presence: dict, companies: list[dict]) -> dict:
+    """The System section: one row per daily run, the readers in use, the price behind the costs."""
+    return {"runs": [_run_row(day, r, presence) for day, r in sorted(runs.items())],
+            "readers": dict(collections.Counter(c["ats"] for c in companies if c.get("status") == "✅")),
+            "price": PRICE}
+
+
+def _render(sections: dict) -> str:
+    html = TEMPLATE.read_text(encoding="utf-8")
+    for placeholder, value in sections.items():
+        html = html.replace(placeholder, _script_json(value))
+    return html.replace("__DATE__", datetime.date.today().isoformat())
+
+
+def build(offers_path: pathlib.Path, history_path: pathlib.Path | None, runs_path: pathlib.Path | None,
+          register: pathlib.Path, output: pathlib.Path, candidates_path: pathlib.Path | None = None) -> None:
+    companies = _yaml_list(register, "companies")
+    candidates = _yaml_list(candidates_path, "candidates") if candidates_path and candidates_path.exists() else []
+    prof = profile.load()
+    data, parked = companies_data(companies, candidates, prof)
+    offers = _offers(offers_path)
+    history = _json(history_path, {"seen": {}, "presence": {}})
+    stats = _stats(_json(offers_path, []), history)
+    output.write_text(_render({
+        "__COMPANIES__": data,
+        "__PARKED__": parked,
+        "__PROFILE__": {"criteria": dict(prof.company_criteria), "language": prof.language, "home": prof.home_label},
+        "__OFFERS__": offers,
+        "__STATS__": stats,
+        "__SYSTEM__": _system(_json(runs_path, {}), history["presence"], companies),
+    }), encoding="utf-8")
     print(f"{len(data)} companies, {len(offers)} offers, {stats['days']} days of presence -> {output}")
 
 

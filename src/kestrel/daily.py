@@ -122,139 +122,181 @@ def _parked_digest(store, fps: list[str], parked: frozenset, since: str, today: 
     return "\n".join(lines)
 
 
-def run(store, postings: list[Posting], errors: list[str], counts: dict, today: str, post,
-        evaluator=None, time_left=None, parked: frozenset = frozenset()) -> str:
-    """evaluator(posting) -> assessment dict ({"error": ...} on failure); None = no model.
-    time_left() -> seconds before the timeout; None = no guard. Postings left unassessed for lack
-    of time wait in meta.json ("pending_evals") and are assessed first in the next run."""
-    if (store.load(f"runs/{today}.json") or {}).get("posted"):
-        return "already posted today"
+def _ok(ev) -> bool:
+    """An assessment the model actually gave: present and not an error."""
+    return bool(ev) and "error" not in ev
 
-    seen: dict = store.load("seen.json") or {}
-    sources: dict = store.load("sources.json") or {}
-    first_run = not seen
-    known_titles = {r["title_key"] for r in seen.values()}
 
+def _worth(ev) -> bool:
+    return _ok(ev) and ev["decision"] != "Discard"
+
+
+def _from_record(rec: dict) -> Posting:
+    return Posting(**{k: rec[k] for k in Posting.__dataclass_fields__})
+
+
+class _Assessor:
+    """The model calls of one run: at most MAX_EVALS, none with less than GUARD_S seconds left,
+    and the token usage summed over all of them."""
+
+    def __init__(self, evaluator, time_left):
+        self.evaluator, self.time_left = evaluator, time_left
+        self.calls, self.usage = 0, {}
+
+    def deferred(self) -> str | None:
+        """Why the next posting must wait for the next run, or None when it can be assessed now."""
+        if self.calls >= MAX_EVALS:
+            return OVER_LIMIT
+        if self.time_left is not None and self.time_left() <= GUARD_S:
+            return OUT_OF_TIME
+        return None
+
+    def assess(self, p: Posting) -> dict:
+        self.calls += 1
+        return self.evaluator(p)
+
+    def count(self, ev: dict) -> None:
+        for k, v in (ev.get("usage") or {}).items():
+            self.usage[k] = self.usage.get(k, 0) + v
+
+
+def _screen_all(postings: list[Posting], seen: dict) -> tuple[list, list, list]:
+    """(every posting with its screening, the relevant ones, the relevant ones not seen before).
+    New ones are ordered newest first, then by place, best first (the second sort is stable)."""
     screened = [(p, screen(p)) for p in postings]
     kept = [(p, s) for p, s in screened if s.keep]
     new = [(p, s) for p, s in kept if p.fingerprint not in seen]
-    new.sort(key=lambda ps: ps[0].published, reverse=True)  # newest first...
-    new.sort(key=lambda ps: PLACES.index(ps[1].place))  # ...within each place, best place first (stable)
+    new.sort(key=lambda ps: ps[0].published, reverse=True)
+    new.sort(key=lambda ps: PLACES.index(ps[1].place))
+    return screened, kept, new
 
-    meta = store.load("meta.json") or {"jr_next": 1}
-    items, usage = [], {}
-    has_time = lambda: time_left is None or time_left() > GUARD_S  # noqa: E731
-    calls, late = 0, 0
-    pending = list(meta.get("pending_evals") or [])
+
+def _assess_pending(store, pending: list[str], assessor: _Assessor) -> int:
+    """Postings an earlier run left unassessed go first; returns how many were assessed now."""
+    late = 0
     for fp in list(pending):
-        if not evaluator or calls >= MAX_EVALS or not has_time():
+        if not assessor.evaluator or assessor.deferred():
             break
         rec = store.load(f"offers/{fp}.json")
         pending.remove(fp)
         if not rec:
             continue
-        ev = evaluator(Posting(**{k: rec[k] for k in Posting.__dataclass_fields__}))
-        calls, late = calls + 1, late + 1
-        for k, v in (ev.get("usage") or {}).items():
-            usage[k] = usage.get(k, 0) + v
+        ev = assessor.assess(_from_record(rec))
+        late += 1
+        assessor.count(ev)
         store.save(f"offers/{fp}.json", rec | {"evaluation": ev})
-    for i, (p, s) in enumerate(new):
-        # The baseline day records what already exists: no JR number, no model call.
+    return late
+
+
+def _record_new(store, new: list, meta: dict, first_run: bool, assessor: _Assessor,
+                pending: list[str], today: str) -> list:
+    """Each new relevant posting gets a JR number, an assessment or a place in the queue, and its
+    record in offers/. The baseline day records what already exists: no JR number, no model call."""
+    items = []
+    for p, s in new:
         jr = None if first_run else f"JR-{meta['jr_next']:04d}"
         if jr:
             meta["jr_next"] += 1
         ev = None
-        if evaluator and not first_run:
-            if calls >= MAX_EVALS:
-                ev = {"error": OVER_LIMIT}
-                pending.append(p.fingerprint)
-            elif not has_time():
-                ev = {"error": OUT_OF_TIME}
+        if assessor.evaluator and not first_run:
+            reason = assessor.deferred()
+            if reason:
+                ev = {"error": reason}
                 pending.append(p.fingerprint)
             else:
-                ev, calls = evaluator(p), calls + 1
-            for k, v in (ev.get("usage") or {}).items():
-                usage[k] = usage.get(k, 0) + v
+                ev = assessor.assess(p)
+            assessor.count(ev)
         store.save(f"offers/{p.fingerprint}.json",
                    p.to_dict() | {"jr": jr, "place": s.place, "first_seen": today, "evaluation": ev})
         items.append((p, s, ev, jr))
-    # Companies marked Not yet: read and assessed like the others, but kept out of the recap.
+    return items
+
+
+def _set_parked_apart(parked: frozenset, new: list, items: list) -> tuple[list[str], list, list]:
+    """Companies marked Not yet are read and assessed like the others, but kept out of the recap:
+    (their new JR fingerprints, new without them, items without them)."""
     parked_new = [p.fingerprint for p, _, _, jr in items if jr and p.company in parked]
-    new = [(p, s) for p, s in new if p.company not in parked]
-    items = [it for it in items if it[0].company not in parked]
-    # Offers found since the last full recap join today's in the next one.
-    queue = [fp for fp in meta.get("recap_queue") or [] if fp not in {p.fingerprint for p, _ in new}]
+    return (parked_new, [(p, s) for p, s in new if p.company not in parked],
+            [it for it in items if it[0].company not in parked])
+
+
+def _waiting(store, meta: dict, new: list, parked: frozenset) -> tuple[list[str], list]:
+    """Offers found since the last full recap, which join today's in the next one:
+    (their fingerprints, without today's; the items still to show, without parked companies)."""
+    today_fps = {p.fingerprint for p, _ in new}
+    queue = [fp for fp in meta.get("recap_queue") or [] if fp not in today_fps]
     queued = []
     for fp in queue:
         rec = store.load(f"offers/{fp}.json")
         if rec and rec["company"] not in parked:
-            queued.append((Posting(**{k: rec[k] for k in Posting.__dataclass_fields__}),
-                           SimpleNamespace(place=rec.get("place", "unclear")), rec.get("evaluation"), rec.get("jr")))
-    fresh_apply = any(ev and "error" not in ev and ev["decision"] == "Apply" for _, _, ev, _ in items)
+            queued.append((_from_record(rec), SimpleNamespace(place=rec.get("place", "unclear")),
+                           rec.get("evaluation"), rec.get("jr")))
+    return queue, queued
+
+
+def _recap_due(meta: dict, first_run: bool, items: list, today: str) -> bool:
+    """A full recap every RECAP_EVERY_DAYS days, or at once for a new Apply."""
     last = meta.get("last_recap")
-    due = (first_run or not last or fresh_apply
-           or (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(last)).days >= RECAP_EVERY_DAYS)
-    today_items = items
-    items = queued + items if due else items
-    items.sort(key=lambda it: _rank(it[:3]))
+    fresh_apply = any(_ok(ev) and ev["decision"] == "Apply" for _, _, ev, _ in items)
+    return first_run or not last or fresh_apply or _days_since(last, today) >= RECAP_EVERY_DAYS
 
-    new_alerts, still_mute = _update_sources(sources, counts)
-    read = sum(1 for c in counts.values() if c is not None)
 
-    n_new = 0 if first_run else len(new) + (len(queued) if due else 0)
-    worth = sum(1 for _, _, ev, _ in items if ev and "error" not in ev and ev["decision"] != "Discard")
-    status = ("⚠️" if errors else "🆕" if worth or (n_new and not evaluator) else "🔍" if n_new else "💤")
-    lines = [f"{status} *Kestrel · {today}*" + (f" · since {last}" if due and last and queued else "")]
-    if first_run:
-        lines.append(f"First read: {len(kept)} relevant postings recorded as already seen. "
+def _alerts(r: SimpleNamespace) -> list[str]:
+    lines = []
+    if r.new_alerts:
+        lines.append("⚠️ Silent source: " + ", ".join(escape(a) for a in r.new_alerts))
+    if r.still_mute:
+        lines.append("🔇 Still silent: " + ", ".join(escape(a) for a in r.still_mute))
+    return lines
+
+
+def _offer_lines(r: SimpleNamespace) -> list[str]:
+    """The best offers, then one line counting the rest."""
+    lines = [] if r.n_new else ["💤 Nothing new since the last run."]
+    shown = [it for it in r.items if _rank(it[:3])[0] < 2][:TOP]
+    lines += [_line(p, s.place, p.title_key in r.known_titles, jr, ev) for p, s, ev, jr in shown]
+    rest = [it for it in r.items if it not in shown]
+    above = sum(1 for _, _, ev, _ in rest if _worth(ev) and ev["screening_probability"] >= profile.load().consider)
+    unassessed = sum(1 for _, _, ev, _ in rest if not _ok(ev))
+    dropped = sum(1 for _, _, ev, _ in r.items if _ok(ev) and ev["decision"] == "Discard")
+    tail = [text for n, text in ((above, f"➕ {above} more above threshold"),
+                                 (unassessed, f"⏳ {unassessed} not assessed"),
+                                 (r.late, f"🕗 {r.late} from an earlier run assessed now (on the page)"),
+                                 (dropped, f"🗑️ {dropped} discarded by the model")) if n]
+    return lines + ([" · ".join(tail)] if tail else [])
+
+
+def _full_recap(r: SimpleNamespace) -> list[str]:
+    worth = sum(1 for _, _, ev, _ in r.items if _worth(ev))
+    status = "⚠️" if r.errors else "🆕" if worth or (r.n_new and not r.evaluator) else "🔍" if r.n_new else "💤"
+    lines = [f"{status} *Kestrel · {r.today}*" + (f" · since {r.last}" if r.last and r.queued else "")]
+    if r.first_run:
+        lines.append(f"First read: {r.kept} relevant postings recorded as already seen. "
                      "From tomorrow only new ones are listed.")
-    lines.append(f"📥 {len(postings):,} postings read · 🎯 {len(kept)} relevant · 🆕 {n_new} new")
-    lines.append(f"{'⚠️' if errors else '✅'} {read}/{len(counts)} sources read"
-                 + (f" · {len(errors)} with errors" if errors else ""))
-    if not first_run and not n_new:
-        lines.append("💤 Nothing new since the last run.")
-    if not first_run:
-        shown = [it for it in items if _rank(it[:3])[0] < 2][:TOP]
-        lines += [_line(p, s.place, p.title_key in known_titles, jr, ev) for p, s, ev, jr in shown]
-        rest = [it for it in items if it not in shown]
-        above = sum(1 for _, _, ev, _ in rest if ev and "error" not in ev
-                    and ev["decision"] != "Discard" and ev["screening_probability"] >= profile.load().consider)
-        unassessed = sum(1 for _, _, ev, _ in rest if not ev or "error" in ev)
-        dropped = sum(1 for _, _, ev, _ in items if ev and "error" not in ev and ev["decision"] == "Discard")
-        tail = []
-        if above:
-            tail.append(f"➕ {above} more above threshold")
-        if unassessed:
-            tail.append(f"⏳ {unassessed} not assessed")
-        if late:
-            tail.append(f"🕗 {late} from an earlier run assessed now (on the page)")
-        if dropped:
-            tail.append(f"🗑️ {dropped} discarded by the model")
-        if tail:
-            lines.append(" · ".join(tail))
-    if new_alerts:
-        lines.append("⚠️ Silent source: " + ", ".join(escape(a) for a in new_alerts))
-    if still_mute:
-        lines.append("🔇 Still silent: " + ", ".join(escape(a) for a in still_mute))
+    lines.append(f"📥 {r.read_total:,} postings read · 🎯 {r.kept} relevant · 🆕 {r.n_new} new")
+    lines.append(f"{'⚠️' if r.errors else '✅'} {r.read}/{r.sources} sources read"
+                 + (f" · {len(r.errors)} with errors" if r.errors else ""))
+    if not r.first_run:
+        lines += _offer_lines(r)
+    lines += _alerts(r)
     if PAGE_URL:
         lines.append("📝 " + link(PAGE_URL, "Label offers on the Kestrel page"))
-    if not due:  # a status line: proof the run happened, plus any technical alert
-        worth_today = sum(1 for _, _, ev, _ in today_items if ev and "error" not in ev and ev["decision"] != "Discard")
-        nxt = datetime.date.fromisoformat(last) + datetime.timedelta(days=RECAP_EVERY_DAYS)
-        waiting = len(queue) + len(new)
-        lines = [f"{'⚠️' if errors else '✅'} *Kestrel · {today}* · run ok · 📥 {len(postings):,} read · "
-                 f"🆕 {len(new)} new ({worth_today} worth a look) · {waiting} waiting for the recap of {nxt.isoformat()}"]
-        if errors:
-            lines.append(f"⚠️ {read}/{len(counts)} sources read · {len(errors)} with errors")
-        if new_alerts:
-            lines.append("⚠️ Silent source: " + ", ".join(escape(a) for a in new_alerts))
-        if still_mute:
-            lines.append("🔇 Still silent: " + ", ".join(escape(a) for a in still_mute))
-    text = "\n".join(lines)
+    return lines
 
-    post(text)  # raises on failure: state is then left as it was, and a retry recomputes the same
 
-    for p, s in kept:
+def _status_line(r: SimpleNamespace) -> list[str]:
+    """Between two recaps: proof the run happened, plus any technical alert."""
+    worth_today = sum(1 for _, _, ev, _ in r.today_items if _worth(ev))
+    nxt = datetime.date.fromisoformat(r.last) + datetime.timedelta(days=RECAP_EVERY_DAYS)
+    lines = [f"{'⚠️' if r.errors else '✅'} *Kestrel · {r.today}* · run ok · 📥 {r.read_total:,} read · "
+             f"🆕 {r.n_today} new ({worth_today} worth a look) · {r.waiting} waiting for the recap of {nxt.isoformat()}"]
+    if r.errors:
+        lines.append(f"⚠️ {r.read}/{r.sources} sources read · {len(r.errors)} with errors")
+    return lines + _alerts(r)
+
+
+def _save_seen(store, seen: dict, kept: list, screened: list, today: str) -> None:
+    for p, _ in kept:
         rec = seen.get(p.fingerprint) or {"first_seen": today, "company": p.company, "title": p.title,
                                           "url": p.url, "title_key": p.title_key}
         rec["last_seen"] = today
@@ -262,6 +304,10 @@ def run(store, postings: list[Posting], errors: list[str], counts: dict, today: 
     store.save("seen.json", seen)
     store.save(f"presence/{today}.json", {"postings": [
         [p.fingerprint, p.company, p.title, p.title_key, p.simhash, s.keep, s.place] for p, s in screened]})
+
+
+def _update_meta(meta: dict, due: bool, queue: list[str], new: list, parked: frozenset,
+                 parked_new: list[str], pending: list[str], today: str) -> None:
     if due:
         meta["last_recap"] = today
         meta.pop("recap_queue", None)
@@ -276,16 +322,61 @@ def run(store, postings: list[Posting], errors: list[str], counts: dict, today: 
         meta["pending_evals"] = pending
     else:
         meta.pop("pending_evals", None)
-    store.save("meta.json", meta)
-    store.save("sources.json", sources)
-    store.save(f"runs/{today}.json", {"posted": True, "new": len(new), "kept": len(kept),
-                                      "read": read, "errors": errors, "tokens": usage})
+
+
+def _maybe_parked_digest(store, meta: dict, parked: frozenset, today: str, post) -> None:
+    """The Not yet summary, every PARKED_EVERY_DAYS days."""
     since = meta.get("last_parked_digest")
     if parked and since and _days_since(since, today) >= PARKED_EVERY_DAYS:
         post(_parked_digest(store, meta.get("parked_queue") or [], parked, since, today))
         meta["last_parked_digest"] = today  # after posting: a failed summary leaves again tomorrow
         meta.pop("parked_queue", None)
         store.save("meta.json", meta)
+
+
+def run(store, postings: list[Posting], errors: list[str], counts: dict, today: str, post,
+        evaluator=None, time_left=None, parked: frozenset = frozenset()) -> str:
+    """evaluator(posting) -> assessment dict ({"error": ...} on failure); None = no model.
+    time_left() -> seconds before the timeout; None = no guard. Postings left unassessed for lack
+    of time wait in meta.json ("pending_evals") and are assessed first in the next run."""
+    if (store.load(f"runs/{today}.json") or {}).get("posted"):
+        return "already posted today"
+
+    seen: dict = store.load("seen.json") or {}
+    sources: dict = store.load("sources.json") or {}
+    first_run = not seen
+    screened, kept, new = _screen_all(postings, seen)
+
+    meta = store.load("meta.json") or {"jr_next": 1}
+    assessor = _Assessor(evaluator, time_left)
+    pending = list(meta.get("pending_evals") or [])
+    late = _assess_pending(store, pending, assessor)
+    items = _record_new(store, new, meta, first_run, assessor, pending, today)
+
+    parked_new, new, items = _set_parked_apart(parked, new, items)
+    queue, queued = _waiting(store, meta, new, parked)
+    due = _recap_due(meta, first_run, items, today)
+    shown_queued = queued if due else []
+    new_alerts, still_mute = _update_sources(sources, counts)
+    r = SimpleNamespace(
+        today=today, errors=errors, evaluator=evaluator, first_run=first_run, late=late,
+        items=sorted(shown_queued + items, key=lambda it: _rank(it[:3])), today_items=items,
+        queued=shown_queued, last=meta.get("last_recap"), kept=len(kept), read_total=len(postings),
+        read=sum(1 for c in counts.values() if c is not None), sources=len(counts),
+        n_new=0 if first_run else len(new) + len(shown_queued), n_today=len(new),
+        waiting=len(queue) + len(new), known_titles={rec["title_key"] for rec in seen.values()},
+        new_alerts=new_alerts, still_mute=still_mute)
+    text = "\n".join(_full_recap(r) if due else _status_line(r))
+
+    post(text)  # raises on failure: state is then left as it was, and a retry recomputes the same
+
+    _save_seen(store, seen, kept, screened, today)
+    _update_meta(meta, due, queue, new, parked, parked_new, pending, today)
+    store.save("meta.json", meta)
+    store.save("sources.json", sources)
+    store.save(f"runs/{today}.json", {"posted": True, "new": len(new), "kept": len(kept),
+                                      "read": r.read, "errors": errors, "tokens": assessor.usage})
+    _maybe_parked_digest(store, meta, parked, today, post)
     return text
 
 

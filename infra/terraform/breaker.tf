@@ -33,6 +33,10 @@ locals {
   )
 }
 
+# One datapoint is the sum over a whole hour. With 5-minute buckets and 1 of 12 datapoints
+# breaching, the threshold was compared with each 5 minutes, not with the hour the alarms
+# describe. CloudWatch evaluates an alarm with a period of a minute or more every minute, on a
+# sliding window by default: this is a rolling hourly total, not one per clock hour.
 resource "aws_cloudwatch_metric_alarm" "breaker" {
   for_each            = local.alarms
   alarm_name          = each.value.name
@@ -41,8 +45,8 @@ resource "aws_cloudwatch_metric_alarm" "breaker" {
   metric_name         = each.value.metric
   dimensions          = each.value.dimensions
   statistic           = "Sum"
-  period              = 300 # 5-minute buckets...
-  evaluation_periods  = 12  # ...summed over the last hour
+  period              = 3600
+  evaluation_periods  = 1
   datapoints_to_alarm = 1
   threshold           = each.value.threshold
   comparison_operator = "GreaterThanThreshold"

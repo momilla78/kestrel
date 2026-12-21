@@ -126,7 +126,7 @@ def fetch(company: str, slug: str) -> list[Posting]:
     else:
         raise FetchError(f"{company}: more than {MAX_PAGES * PAGE} postings in the home area, stopping")
     out = []
-    for path, item in items.items():
+    for item in items.values():
         stub = parse_item(company, site, item)
         out.append(parse_detail(stub, get_bytes(stub.url, "text/html", min_interval=INTERVAL_S).decode("utf-8", "replace"))
                    if screen(stub).keep else stub)

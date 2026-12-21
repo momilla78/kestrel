@@ -29,7 +29,7 @@ def search_url(location: str, start: int) -> str:
 
 def _date(ts) -> str:
     try:
-        return datetime.datetime.fromtimestamp(int(ts), datetime.timezone.utc).date().isoformat()
+        return datetime.datetime.fromtimestamp(int(ts), datetime.UTC).date().isoformat()
     except (TypeError, ValueError, OverflowError):
         return ""
 

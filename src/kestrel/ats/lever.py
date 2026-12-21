@@ -20,7 +20,7 @@ def board_url(slug: str) -> str:
 
 def _date(ms) -> str:
     try:
-        return datetime.datetime.fromtimestamp(int(ms) / 1000, datetime.timezone.utc).date().isoformat()
+        return datetime.datetime.fromtimestamp(int(ms) / 1000, datetime.UTC).date().isoformat()
     except (TypeError, ValueError, OverflowError):
         return ""
 
@@ -31,8 +31,8 @@ def parse(company: str, payload: list) -> list[Posting]:
         cats = job.get("categories") or {}
         places = [cats.get("location") or ""] + [p for p in cats.get("allLocations") or [] if p != cats.get("location")]
         # "additional" is left out on purpose: Lever boards put the salary there, and salary stays out.
-        lists = [f"{l.get('text') or ''}\n{html_to_text(l.get('content') or '')}".strip()
-                 for l in job.get("lists") or []]
+        lists = [f"{part.get('text') or ''}\n{html_to_text(part.get('content') or '')}".strip()
+                 for part in job.get("lists") or []]
         out.append(Posting(
             company=company,
             ats="lever",

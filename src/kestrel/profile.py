@@ -110,7 +110,7 @@ def parse(text: str) -> Profile:
     )
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def load(path: str | None = None) -> Profile:
     """The profile in `path` (a directory), by default directory(). Cached."""
     return parse((Path(path) if path else directory()).joinpath("profile.yaml").read_text(encoding="utf-8"))

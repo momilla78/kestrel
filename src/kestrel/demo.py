@@ -90,7 +90,7 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         state = args.keep or Path(tmp)
-        store, sent = DirStore(state), []
+        store, sent = DirStore(state), list[str]()
         _run_day(store, DAY1, day1, evaluator, sent)
         recap = _run_day(store, DAY2, day2, evaluator, sent)
         offers = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((state / "offers").glob("*.json"))]
@@ -106,6 +106,7 @@ def main() -> int:
 
         if args.page:
             spec = importlib.util.spec_from_file_location("build_page", ROOT / "scripts" / "build_page.py")
+            assert spec and spec.loader
             build_page = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(build_page)
             offers_file = state / "offers.json"

@@ -23,8 +23,8 @@ _CALLBACK = re.compile(r"AF_initDataCallback\(\{key: 'ds:\d+', hash: '\d+', data
 
 def searches(slug: str) -> list[str]:
     """Search URLs for a slug; refuses anything but plain words."""
-    location, _, queries = (slug or "").partition("|")
-    location, queries = location.strip(), [q.strip() for q in queries.split(";") if q.strip()]
+    location, _, query_list = (slug or "").partition("|")
+    location, queries = location.strip(), [q.strip() for q in query_list.split(";") if q.strip()]
     if not _TEXT.fullmatch(location) or not queries or len(queries) > MAX_QUERIES \
             or not all(_TEXT.fullmatch(q) for q in queries):
         raise FetchError(f"google slug must be '<location> | <query>; <query>', got {slug!r}")
@@ -37,7 +37,7 @@ def _html(field) -> str:
 
 def _date(field) -> str:
     try:
-        return datetime.datetime.fromtimestamp(int(field[0]), datetime.timezone.utc).date().isoformat()
+        return datetime.datetime.fromtimestamp(int(field[0]), datetime.UTC).date().isoformat()
     except (TypeError, ValueError, IndexError, OverflowError):
         return ""
 

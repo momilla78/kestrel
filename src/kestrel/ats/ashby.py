@@ -24,7 +24,7 @@ def parse(company: str, payload: dict) -> list[Posting]:
             ats="ashby",
             source_id=str(job.get("id", "")),
             title=(job.get("title") or "").strip(),
-            location="; ".join(l for l in locations if l),
+            location="; ".join(loc for loc in locations if loc),
             url=job.get("jobUrl") or "",
             text=(job.get("descriptionPlain") or "").strip(),
             published=(job.get("publishedAt") or "")[:10],

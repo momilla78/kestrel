@@ -44,7 +44,7 @@ class OfferLinks(unittest.TestCase):
 
 def rating(*levels: str) -> dict:
     keys = ("sector", "growth", "english", "home")
-    return {k: {"level": lv, "evidence": "e", "src": "javascript:alert(1)"} for k, lv in zip(keys, levels)}
+    return {k: {"level": lv, "evidence": "e", "src": "javascript:alert(1)"} for k, lv in zip(keys, levels, strict=False)}  # fewer levels: a criterion left unrated
 
 
 class Companies(unittest.TestCase):

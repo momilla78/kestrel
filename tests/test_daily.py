@@ -160,9 +160,8 @@ class SlackSafety(unittest.TestCase):
     def test_error_message_never_contains_the_webhook(self):
         import urllib.error
         hook = "https://hooks.slack.com/services/T000/B000/SECRETPART"
-        with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("boom " + hook)):
-            with self.assertRaises(notify.NotifyError) as ctx:
-                notify.post(hook, "hi")
+        with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("boom " + hook)), self.assertRaises(notify.NotifyError) as ctx:
+            notify.post(hook, "hi")
         self.assertNotIn("SECRETPART", str(ctx.exception))
 
 

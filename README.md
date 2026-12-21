@@ -252,6 +252,9 @@ permissions until you re-arm it. It acts with hours of delay, because cost data 
 
 ```bash
 PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
+.venv/bin/pip install -r requirements-dev.txt      # lint and type tools, development only
+.venv/bin/ruff check src scripts tests
+.venv/bin/mypy src --ignore-missing-imports
 ```
 
 Unit tests cover every reader (on recorded payloads), the polite HTTP layer and `robots.txt`
@@ -259,7 +262,8 @@ parsing, the filter, the assessment checks, the daily run and recap, the breaker
 the offline demo. None touches the network or AWS.
 
 CI (`.github/workflows/`) runs, on every push: a check that no source file is swallowed by
-`.gitignore`, the unit tests, `terraform validate` and `fmt`, and a scan for personal data.
+`.gitignore`, lint (ruff, rules in `ruff.toml`), type checks (mypy), the unit tests,
+`terraform validate` and `fmt`, and a scan for personal data.
 
 ## Known limitations
 

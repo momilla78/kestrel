@@ -21,7 +21,13 @@ jobs:
         with:
           python-version: "3.11"
 
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check src scripts tests
+
+      - name: Types (mypy)
+        run: mypy src --ignore-missing-imports
 
       - name: Unit tests
         run: python -m unittest discover -s tests -v

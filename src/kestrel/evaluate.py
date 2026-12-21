@@ -140,7 +140,7 @@ def strip_salary(text: str, floor: int | None = None) -> tuple[str, bool]:
             continue
         kept.append(line)
     yearly = [a for a in amounts if 10_000 <= a <= 1_000_000]
-    return "\n".join(kept), bool(floor and yearly) and max(yearly) < floor
+    return "\n".join(kept), bool(floor and yearly and max(yearly) < floor)
 
 
 # --- the call ------------------------------------------------------------------------------
@@ -179,7 +179,7 @@ def _quote_found(quote: str, text: str) -> bool:
 
 
 def output_config(model: str, prof: profile.Profile | None = None) -> dict:
-    config = {"format": {"type": "json_schema", "schema": schema(prof)}}
+    config: dict = {"format": {"type": "json_schema", "schema": schema(prof)}}
     if "haiku-4-5" not in model:  # Haiku 4.5 rejects effort
         config["effort"] = "medium"
     return config
@@ -256,7 +256,7 @@ def evaluate(client, p: Posting, system: list[dict], model: str = MODEL) -> dict
         out, usage, error = _converse(client, model, system, user)
         if error:
             return {"error": error, "usage": usage}
-        if not _valid(out):
+        if out is None or not _valid(out):
             return {"error": "output does not match the schema", "usage": usage}
         return _checked(out, user, low_pay, usage, p)
 

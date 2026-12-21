@@ -73,6 +73,7 @@ def fetch_all(register: Path) -> tuple[list[Posting], list[str], dict[str, int |
             errors.append(error)
             counts[c.name] = None
         else:
+            found = found or []  # a reader without an error always returns a list
             postings.extend(found)
             counts[c.name] = len(found)
     return dedupe(postings), errors, counts

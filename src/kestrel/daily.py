@@ -70,7 +70,7 @@ def _cut(text: str, n: int) -> str:
 
 def _line(p: Posting, where: str, republished: bool, jr: str, ev: dict | None) -> str:
     extra = " · reposted" if republished else ""
-    mark = {"Apply": "🟢", "Consider": "🟡", "Discard": "🔴"}.get(ev.get("decision"), "⚪") if ev and "error" not in ev else "⚪"
+    mark = {"Apply": "🟢", "Consider": "🟡", "Discard": "🔴"}.get(ev.get("decision") or "", "⚪") if ev and "error" not in ev else "⚪"
     head = f"{mark} *{jr}*"
     if ev and "error" not in ev:
         head += f" · *{ev['screening_probability']}* {ev['decision']}"
@@ -86,7 +86,7 @@ def _line(p: Posting, where: str, republished: bool, jr: str, ev: dict | None) -
             line += " · salary probably not worth it"
     elif ev:
         line += "\n    " + {OUT_OF_TIME: "assessed in the next run (out of time)",
-                           OVER_LIMIT: "assessed in the next run (limit reached)"}.get(ev.get("error"), "assessment failed")
+                           OVER_LIMIT: "assessed in the next run (limit reached)"}.get(ev.get("error") or "", "assessment failed")
     return line
 
 
@@ -387,7 +387,7 @@ def main() -> int:
     ap.add_argument("--store", type=Path, required=True, help="directory for the state (outside the repo)")
     args = ap.parse_args()
     postings, errors, counts = fetch_all(REGISTER)
-    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    today = datetime.datetime.now(datetime.UTC).date().isoformat()
     print(run(DirStore(args.store), postings, errors, counts, today, post=lambda text: None))
     return 0
 

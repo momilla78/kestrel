@@ -1,0 +1,10 @@
+# Lint rules for src, scripts and tests (CI runs `ruff check src scripts tests`).
+line-length = 165
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "B", "UP", "SIM"]
+
+[lint.per-file-ignores]
+# Tests build small fakes inline: lambdas bound to names and files opened without a context manager.
+"tests/*" = ["E731", "SIM115"]

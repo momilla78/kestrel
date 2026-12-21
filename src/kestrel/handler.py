@@ -29,7 +29,7 @@ def lambda_handler(event, context):
         Name=os.environ["WEBHOOK_PARAMETER"], WithDecryption=True
     )["Parameter"]["Value"]
     postings, errors, counts = fetch_all(REGISTER)
-    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    today = datetime.datetime.now(datetime.UTC).date().isoformat()
     # An empty KESTREL_MODEL switches the assessment off: no model call at all.
     evaluator = None
     model = os.environ.get("KESTREL_MODEL", "")

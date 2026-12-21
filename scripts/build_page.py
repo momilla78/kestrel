@@ -46,7 +46,8 @@ def _offers(path: pathlib.Path) -> list[dict]:
         o["place_label"] = place_labels().get(o["place"], o["place"])
         ev = r.get("evaluation")
         o["queued"] = "next run" in str((ev or {}).get("error", "")) or (ev or {}).get("error", "").startswith("out of time")
-        o["evaluation"] = {k: ev[k] for k in EVAL_FIELDS if k in ev} if ev and "error" not in ev and str(r.get("text") or "x").strip() else None  # no text, no judgement
+        assessed = ev and "error" not in ev and str(r.get("text") or "x").strip()  # no text, no judgement
+        o["evaluation"] = {k: ev[k] for k in EVAL_FIELDS if k in ev} if assessed else None
         rows.append(o)
     # Best first: assessed by score, then not assessed; newest first within the same score.
     rows.sort(key=lambda o: o["first_seen"], reverse=True)

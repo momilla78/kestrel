@@ -151,12 +151,12 @@ class PoliteHttp(unittest.TestCase):
             self.assertEqual(http.get_json("https://api.example.com/x"), {"jobs": []})
 
     def test_robots_disallow_is_respected(self):
-        with mock.patch.object(http, "_get", return_value=(200, b"User-agent: *\nDisallow: /x")):
-            with self.assertRaises(http.FetchError):
-                http.get_json("https://api.example.com/x")
+        with mock.patch.object(http, "_get", return_value=(200, b"User-agent: *\nDisallow: /x")), self.assertRaises(http.FetchError):
+            http.get_json("https://api.example.com/x")
 
     def test_spacing_holds_across_threads(self):
-        import threading, time
+        import threading
+        import time
         stamps = []
 
         def fake_get(url, accept="*/*", body=None):
@@ -174,7 +174,7 @@ class PoliteHttp(unittest.TestCase):
                 t.join()
         stamps.sort()
         self.assertEqual(len(stamps), 3)
-        self.assertTrue(all(b - a >= 0.19 for a, b in zip(stamps, stamps[1:])), stamps)
+        self.assertTrue(all(b - a >= 0.19 for a, b in zip(stamps, stamps[1:], strict=False)), stamps)
 
     def test_first_request_is_spaced_from_robots(self):
         import time
@@ -189,9 +189,8 @@ class PoliteHttp(unittest.TestCase):
         self.assertGreaterEqual(stamps[1] - stamps[0], 0.19)
 
     def test_robots_5xx_stops_crawling(self):
-        with mock.patch.object(http, "_get", return_value=(503, b"")):
-            with self.assertRaises(http.FetchError):
-                http.get_json("https://api.example.com/x")
+        with mock.patch.object(http, "_get", return_value=(503, b"")), self.assertRaises(http.FetchError):
+            http.get_json("https://api.example.com/x")
 
 
 class Redirects(unittest.TestCase):
@@ -223,9 +222,8 @@ class Redirects(unittest.TestCase):
         self.assertIsNotNone(self.follow("https://jobs.example.com/feed", "https://jobs.example.com/feed2"))
 
     def test_robots_of_the_new_host_is_fetched_when_unknown(self):
-        with mock.patch.object(http, "_get", return_value=(200, b"User-agent: *\nDisallow: /")) as get:
-            with self.assertRaises(http.FetchError):
-                self.follow("https://jobs.example.com/feed", "https://other.example.org/feed")
+        with mock.patch.object(http, "_get", return_value=(200, b"User-agent: *\nDisallow: /")) as get, self.assertRaises(http.FetchError):
+            self.follow("https://jobs.example.com/feed", "https://other.example.org/feed")
         get.assert_called_once_with("https://other.example.org/robots.txt")
 
     def test_a_moved_robots_txt_is_followed_without_asking_robots_about_itself(self):
@@ -368,9 +366,8 @@ class Lever(unittest.TestCase):
         for bad in ("x/hooli", "evil.com?a", ""):
             with self.assertRaises(http.FetchError):
                 lever.board_url(bad)
-        with mock.patch.object(lever, "get_json", return_value={"ok": False, "error": "Document not found"}):
-            with self.assertRaises(http.FetchError):
-                lever.fetch("Hooli", "hooli")
+        with mock.patch.object(lever, "get_json", return_value={"ok": False, "error": "Document not found"}), self.assertRaises(http.FetchError):
+            lever.fetch("Hooli", "hooli")
 
 
 
@@ -429,7 +426,8 @@ class Workday(unittest.TestCase):
         post.assert_called_once()
 
     def test_search_is_a_post_with_a_json_body_under_the_same_rules(self):
-        http._robots.clear(); http._last_hit.clear()
+        http._robots.clear()
+        http._last_hit.clear()
         calls = [(404, b""), (200, b'{"total": 0}')]
         with mock.patch.object(http, "_get", side_effect=calls) as g:
             self.assertEqual(http.post_json("https://acme.example.com/jobs", {"limit": 1}), {"total": 0})

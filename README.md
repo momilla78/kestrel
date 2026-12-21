@@ -120,11 +120,15 @@ These constraints are the point, not a limitation:
 - **Employers' own boards only**, through the public APIs their ATS publishes for syndication.
   Job aggregators are not used as sources ([ADR 0001](docs/adr/0001-public-ats-apis-as-sources.md)).
 - **`robots.txt` honoured** (RFC 9309); an unreachable `robots.txt` means "do not crawl".
+  Redirects follow the same rules: https only, the new host's `robots.txt` and spacing; answers
+  over 20 MB are refused.
 - **Anti-bot protection is never bypassed**: such a site is marked `blocked` and reported.
 - **Generic user agent** (`kestrel/0.1`), never the name or email of the person searching.
 - **Few, spaced requests**: at least 2 s between two requests to the same host, up to 60 s for
   the slowest boards, and one error stops that company for the day.
 - **Salary never reaches the model**, and postings stay in your AWS account.
+- **Postings are untrusted input.** The model receives each one inside `<posting>` tags, with an
+  instruction never to follow what it says.
 - **Least privilege.** The daily function may write only its own state keys in the bucket, and
   is explicitly denied writing `criteria.md`, the file it is judged by.
 
@@ -291,7 +295,13 @@ and the Terraform providers every week.
   `robots.txt` allows.
 - One profile per deployment. A team setup is sketched in [docs/rollout.md](docs/rollout.md).
 - The model can still misjudge fit; the checks in code cover quotes, location and language, not
-  everything. Your labels measure the rest.
+  everything. Your labels measure the rest. Text in a posting written to steer the model is
+  flagged for a person to read, not removed: a new wording can slip past the patterns.
+- **To do: move to Python 3.13.** The Lambda runtime is `python3.11`, which AWS currently
+  plans to deprecate on 30 June 2027, with function updates blocked a few weeks later. Before
+  then, switch the runtime in `infra/terraform/main.tf`, the build in `scripts/build_lambda.sh`
+  and CI to 3.13, recompile `requirements.txt`, and run the tests. The dates are AWS forecasts:
+  check the [Lambda runtimes table](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html).
 
 ## Documentation
 

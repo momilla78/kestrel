@@ -28,12 +28,18 @@ class OfferLinks(unittest.TestCase):
             urls = {o["fingerprint"][0]: o["url"] for o in build_page._offers(path)}
         self.assertEqual(urls, {"a": "https://jobs.example.com/1", "b": "", "c": "", "d": ""})
 
-    def test_template_links_feed_urls_only_through_the_https_guard(self):
+    def test_every_dynamic_href_in_the_template_goes_through_the_https_guard(self):
+        """Not a list of known fields: any href built from data, today's or a future one, must be
+        esc(httpsOnly(...)) or a fixed https:// prefix followed by escaped text."""
         template = build_page.TEMPLATE.read_text(encoding="utf-8")
         self.assertIn('const httpsOnly = u => /^https:\\/\\//.test(', template)
-        for field in ("o.url", "x.manual.careers", "x.rating[c].src", "s.url"):
-            self.assertNotRegex(template, re.escape(f'href="${{esc({field})}}"'), field)
-            self.assertIn(f'href="${{esc(httpsOnly({field}))}}"', template)
+        dynamic = [h for h in re.findall(r'href\s*=\s*["\']([^"\']*)["\']', template) if "${" in h]
+        self.assertGreaterEqual(len(dynamic), 5)  # the guard below must have something to check
+        guarded = re.compile(r"\$\{esc\(httpsOnly\([^()]+\)\)\}")
+        fixed_scheme = re.compile(r"https://\$\{esc\([^()]+\)\}")
+        for href in dynamic:
+            self.assertTrue(guarded.fullmatch(href) or fixed_scheme.fullmatch(href), f"unguarded href: {href}")
+        self.assertNotRegex(template, r"\.href\s*=|setAttribute\(\s*[\"']href")  # no href set outside the markup
 
 
 def rating(*levels: str) -> dict:

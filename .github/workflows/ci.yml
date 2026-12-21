@@ -7,17 +7,33 @@ on:
 permissions:
   contents: read
 
+# Every action is pinned to a commit SHA, with its tag in the comment: a tag can be moved to
+# other code, a commit cannot. Dependabot proposes new SHAs (.github/dependabot.yml).
 jobs:
+  # Secrets anywhere in the history, not only in the last commit.
+  gitleaks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read  # the action reads the commits of a pull request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # First step, as required: no source file may be swallowed by .gitignore.
       - name: No source file is gitignored
         run: scripts/check-not-ignored.sh
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.11"
 
@@ -47,7 +63,7 @@ jobs:
         env:
           PYTHONPATH: src
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with:
           terraform_version: 1.5.7
 

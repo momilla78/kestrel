@@ -17,7 +17,8 @@ Hardening after a security review. No change to what the pipeline finds or repor
 - Incomplete multipart uploads expire after 7 days.
 - Dependencies: `requirements.in` compiled into a hashed `requirements.txt`, installed with
   `--require-hashes`; `pip-audit` and a freshness check in CI; Dependabot weekly.
-- CI: every action pinned to a commit SHA; gitleaks over the whole history.
+- CI: every action pinned to a commit SHA; gitleaks on every push, and over the whole history
+  in a weekly and a manual run.
 
 ### Changed
 - `daily.run` and the page build split into named steps (same output, checked against the

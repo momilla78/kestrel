@@ -276,11 +276,12 @@ Unit tests cover every reader (on recorded payloads), the polite HTTP layer and 
 parsing, the filter, the assessment checks, the daily run and recap, the breaker, the page and
 the offline demo. None touches the network or AWS.
 
-CI (`.github/workflows/`) runs, on every push: a check that no source file is swallowed by
+CI (`.github/workflows/`) runs, on every push, every Monday and on demand: a check that no source file is swallowed by
 `.gitignore`, a hash-checked install, a check that `requirements.txt` is the compiled
 `requirements.in`, `pip-audit` on the runtime dependencies, lint (ruff, rules in `ruff.toml`),
-type checks (mypy), the unit tests, `terraform validate` and `fmt`, a gitleaks scan of the whole
-history, and a scan for personal data. Every action is pinned to a commit SHA.
+type checks (mypy), the unit tests, `terraform validate` and `fmt`, a gitleaks scan for secrets
+(of the new commits on a push, of the whole history on the weekly and manual runs), and a scan
+for personal data. Every action is pinned to a commit SHA.
 Dependabot (`.github/dependabot.yml`) proposes updates to the Python packages, the actions
 and the Terraform providers every week.
 

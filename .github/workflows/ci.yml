@@ -3,6 +3,11 @@ name: ci
 on:
   push:
   pull_request:
+  # The weekly and manual runs are the ones where gitleaks reads the whole history (see below),
+  # and where pip-audit meets vulnerabilities published since the last push.
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -10,7 +15,8 @@ permissions:
 # Every action is pinned to a commit SHA, with its tag in the comment: a tag can be moved to
 # other code, a commit cannot. Dependabot proposes new SHAs (.github/dependabot.yml).
 jobs:
-  # Secrets anywhere in the history, not only in the last commit.
+  # Secrets in the commits. On push and pull_request the action scans only the commits of that
+  # event; on schedule and workflow_dispatch it passes no range, so the whole history is read.
   gitleaks:
     runs-on: ubuntu-latest
     permissions:

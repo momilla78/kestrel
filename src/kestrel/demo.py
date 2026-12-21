@@ -35,7 +35,7 @@ class RecordedClient:
         self.answers, self.messages = answers, self
 
     def create(self, **kw):
-        user = kw["messages"][0]["content"]
+        user = kw["messages"][0]["content"].removeprefix("<posting>\n")
         company = user.split("\n", 1)[0].removeprefix("Company: ")
         title = user.split("\n", 2)[1].removeprefix("Title: ")
         answer = self.answers[f"{company}|{title}"]

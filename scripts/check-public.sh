@@ -166,7 +166,10 @@ while IFS= read -r commit; do
       printf '%s\t(commit metadata)\t%s\n' "$short" "author-or-committer-name" >> "$hits"
     fi
   done
-  message="$(git log -1 --format=%B "$commit")"
+  # Dependabot signs every commit with GitHub's public bot address: that exact line, and
+  # only that line, is not personal data. Any other address in the message still counts.
+  message="$(git log -1 --format=%B "$commit" |
+    sed '/^Signed-off-by: dependabot\[bot\] <support@github\.com>$/d')"
   while IFS='|' read -r category regex; do
     printf '%s\n' "$message" | grep -o -E -e "$regex" 2>/dev/null |
       while IFS= read -r match; do

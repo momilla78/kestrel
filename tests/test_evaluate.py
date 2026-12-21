@@ -1,10 +1,12 @@
 """Step 4 tests: salary never reaches the prompt, quotes and language rules are checked in code.
 Sample profile (examples/): Alex, Amsterdam, Dutch A2, Spanish native. No Bedrock calls."""
 import json
+import re
 import unittest
 from types import SimpleNamespace
 
-from kestrel.evaluate import _checked, evaluate, schema, strip_salary, system_prompt
+from kestrel import evaluate as evaluate_module, profile
+from kestrel.evaluate import _checked, _decide, evaluate, schema, strip_salary, system_prompt
 from kestrel.models import Posting
 
 TEXT = ("Run our Kubernetes platform.\nThis role is hybrid in Amsterdam.\n"
@@ -316,6 +318,48 @@ class UntrustedPosting(unittest.TestCase):
                      "Assess risks of the rollout and score vendors on cost."):
             out = evaluate(FakeClient(answer()), with_text(TEXT + "\n" + line), system_prompt(), CLAUDE)
             self.assertFalse(any("addressed to an AI model" in c for c in out["checks"]), line)
+
+
+class CriteriaMatchCode(unittest.TestCase):
+    """criteria.md is prose for the model, profile.yaml and evaluate.py are what the code applies:
+    a threshold or blocking filter changed in one and not the other must fail here."""
+    DIRS = sorted({str(profile._EXAMPLES), str(profile.directory())})
+
+    @staticmethod
+    def section(text: str, number: int) -> str:
+        return text.split(f"## §{number} ", 1)[1].split("\n## ", 1)[0]
+
+    def test_thresholds_in_the_criteria_are_the_profile_ones(self):
+        for d in self.DIRS:
+            prof, text = profile.load(d), self.section(profile.criteria(d), 9)
+            m = re.search(r"(\d+) and above Apply, (\d+)\s*[–-]\s*(\d+) Consider, below (\d+)", text)
+            self.assertIsNotNone(m, f"{d}: §9 does not state the thresholds in the expected form")
+            self.assertEqual(tuple(map(int, m.groups())), (prof.apply, prof.consider, prof.apply - 1, prof.consider), d)
+            cap = re.search(r"capped at (\d+)", text)
+            self.assertEqual(int(cap.group(1)), evaluate_module.LANGUAGE_CAP, d)
+            self.assertLess(evaluate_module.LANGUAGE_CAP, prof.consider)  # a capped posting is discarded
+
+    def test_decision_in_code_switches_exactly_at_the_thresholds(self):
+        for d in self.DIRS:
+            prof = profile.load(d)
+            for score, decision in ((prof.apply, "Apply"), (prof.apply - 1, "Consider"),
+                                    (prof.consider, "Consider"), (prof.consider - 1, "Discard")):
+                out = answer(score=score) | {"screening_probability": score}
+                _decide(out, prof)
+                self.assertEqual(out["decision"], decision, f"{d}: score {score}")
+
+    def test_blocking_filters_in_the_criteria_are_the_ones_the_code_handles(self):
+        handled = set(re.findall(r"\bB\d\b", evaluate_module.INSTRUCTIONS))
+        self.assertEqual(handled, {"B1", "B2", "B3"})
+        for d in self.DIRS:
+            prof, text = profile.load(d), self.section(profile.criteria(d), 5)
+            filters = dict(re.findall(r"\*\*(B\d) — ([^.]+)\.\*\*", text))
+            self.assertEqual(set(filters), handled, d)
+            self.assertEqual(filters, {"B1": "Language", "B2": "Role", "B3": "Location"}, d)
+            b1, b3 = (re.search(rf"\*\*{b} — .*?(?=\n- \*\*|\Z)", text, re.S).group(0) for b in ("B1", "B3"))
+            self.assertIn(prof.language, b1, d)
+            self.assertIn(prof.home_label, b3, d)
+            self.assertIn(prof.country_label, b3, d)
 
 
 if __name__ == "__main__":

@@ -194,6 +194,68 @@ class PoliteHttp(unittest.TestCase):
                 http.get_json("https://api.example.com/x")
 
 
+class Redirects(unittest.TestCase):
+    """A redirect obeys the rules of the first request: https, robots.txt, spacing, size."""
+
+    def setUp(self):
+        http._robots.clear()
+        http._last_hit.clear()
+        self.handler = http._SameRulesRedirects()
+
+    def follow(self, start: str, target: str):
+        import urllib.request
+        req = urllib.request.Request(start, headers={"User-Agent": http.USER_AGENT})
+        return self.handler.redirect_request(req, None, 302, "Found", {}, target)
+
+    def test_redirect_to_plain_http_is_refused(self):
+        with self.assertRaises(http.FetchError):
+            self.follow("https://jobs.example.com/feed", "http://jobs.example.com/feed")
+
+    def test_redirect_into_a_path_the_new_host_forbids_is_refused(self):
+        http._robots["https://other.example.org"] = http.Robots("User-agent: *\nDisallow: /private")
+        with self.assertRaises(http.FetchError):
+            self.follow("https://jobs.example.com/feed", "https://other.example.org/private/feed")
+
+    def test_redirect_on_the_same_host_still_reads_its_robots(self):
+        http._robots["https://jobs.example.com"] = http.Robots("User-agent: *\nDisallow: /admin")
+        with self.assertRaises(http.FetchError):
+            self.follow("https://jobs.example.com/feed", "https://jobs.example.com/admin/feed")
+        self.assertIsNotNone(self.follow("https://jobs.example.com/feed", "https://jobs.example.com/feed2"))
+
+    def test_robots_of_the_new_host_is_fetched_when_unknown(self):
+        with mock.patch.object(http, "_get", return_value=(200, b"User-agent: *\nDisallow: /")) as get:
+            with self.assertRaises(http.FetchError):
+                self.follow("https://jobs.example.com/feed", "https://other.example.org/feed")
+        get.assert_called_once_with("https://other.example.org/robots.txt")
+
+    def test_a_moved_robots_txt_is_followed_without_asking_robots_about_itself(self):
+        with mock.patch.object(http, "_get") as get:
+            self.assertIsNotNone(self.follow("https://jobs.example.com/robots.txt",
+                                             "https://other.example.org/robots.txt"))
+        get.assert_not_called()
+
+    def test_spacing_of_the_new_host_is_kept(self):
+        import time
+        http._robots["https://other.example.org"] = None
+        http._last_hit["https://other.example.org"] = time.monotonic()
+        with mock.patch.object(http, "MIN_INTERVAL_S", 0.2):
+            start = time.monotonic()
+            self.follow("https://jobs.example.com/feed", "https://other.example.org/feed")
+        self.assertGreaterEqual(time.monotonic() - start, 0.19)
+
+    def test_an_answer_over_the_cap_is_refused(self):
+        import io
+
+        class Resp(io.BytesIO):
+            def geturl(self):
+                return "https://jobs.example.com/feed"
+
+        with mock.patch.object(http, "MAX_BYTES", 10):
+            self.assertEqual(http._read_capped(Resp(b"x" * 10)), b"x" * 10)
+            with self.assertRaises(http.FetchError):
+                http._read_capped(Resp(b"x" * 11))
+
+
 TEAMTAILOR = b"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:tt="https://teamtailor.com/locations"><channel>
 <item><title>Network Development Project Manager</title>

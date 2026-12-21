@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 USER_AGENT = "kestrel/0.1 (read-only job board reader)"
 TIMEOUT_S = 20
 MIN_INTERVAL_S = 2.0  # between two requests to the same host
+MAX_BYTES = 20_000_000  # far above any job feed: a larger answer is refused, not read into memory
 
 PRODUCT_TOKEN = "kestrel"  # the user-agent name matched against robots.txt groups
 
@@ -81,14 +82,54 @@ class FetchError(Exception):
     pass
 
 
+def _host_url(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+class _SameRulesRedirects(urllib.request.HTTPRedirectHandler):
+    """A redirect is a new request and obeys the same rules as the first one: https only,
+    the robots.txt of the host it lands on, and that host's spacing. urllib's default handler
+    would follow it anywhere, including to plain http or to a path robots.txt forbids."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlsplit(newurl).scheme != "https":
+            raise FetchError(f"redirect to non-https URL refused: {newurl}")
+        host_url = _host_url(newurl)
+        # A robots.txt that moves is followed (RFC 9309 §2.3.1.2) without asking robots.txt
+        # about itself, which would loop.
+        if urlsplit(req.full_url).path != "/robots.txt":
+            robots = _robots_for(host_url)
+            if robots is not None and not robots.can_fetch(newurl):
+                raise FetchError(f"redirect disallowed by robots.txt: {newurl}")
+        if host_url != _host_url(req.full_url):
+            # Best effort: the new host's lock is not taken, so that two hosts redirecting
+            # to each other cannot deadlock; the spacing still holds for this thread.
+            wait = _last_hit.get(host_url, 0) + MIN_INTERVAL_S - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            _last_hit[host_url] = time.monotonic()
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_SameRulesRedirects)
+
+
+def _read_capped(resp) -> bytes:
+    payload = resp.read(MAX_BYTES + 1)
+    if len(payload) > MAX_BYTES:
+        raise FetchError(f"{resp.geturl()}: answer over {MAX_BYTES:,} bytes, refused")
+    return payload
+
+
 def _get(url: str, accept: str = "*/*", body: bytes | None = None) -> tuple[int, bytes]:
     headers = {"User-Agent": USER_AGENT, "Accept": accept}
     if body is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=body, headers=headers, method="POST" if body is not None else "GET")
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
-            return resp.status, resp.read()
+        with _opener.open(req, timeout=TIMEOUT_S) as resp:
+            return resp.status, _read_capped(resp)
     except urllib.error.HTTPError as e:
         return e.code, b""
 

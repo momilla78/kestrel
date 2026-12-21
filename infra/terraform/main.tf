@@ -55,6 +55,10 @@ resource "aws_s3_bucket_lifecycle_configuration" "data" {
     noncurrent_version_expiration {
       noncurrent_days = 30
     }
+    # An upload interrupted halfway leaves invisible parts that are billed until removed.
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
   }
   depends_on = [aws_s3_bucket_versioning.data]
 }
@@ -194,6 +198,11 @@ resource "aws_cloudwatch_log_group" "lambda" {
   retention_in_days = 30
 }
 
+# No reserved_concurrent_executions here, on purpose. Reserving even 1 would cap parallel runs,
+# but AWS refuses any reservation that leaves the account under 10 unreserved executions, and a
+# new account's limit can be exactly 10: the apply would fail. Runs are bounded instead by the
+# schedule (once a day), the scheduler's single retry, runs/<date>.json (a repeated run is a
+# no-op) and the circuit breaker, which sets concurrency to 0 when there are too many runs.
 resource "aws_lambda_function" "daily" {
   function_name    = "${local.name}-daily"
   role             = aws_iam_role.lambda.arn

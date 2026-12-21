@@ -21,7 +21,20 @@ jobs:
         with:
           python-version: "3.11"
 
-      - run: pip install -r requirements.txt -r requirements-dev.txt
+      # Runtime dependencies with hashes: a changed or substituted file fails the install.
+      # The dev tools go in a second call, since hash checking would otherwise apply to them too.
+      - name: Install
+        run: |
+          pip install --require-hashes -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: requirements.txt is the compiled form of requirements.in
+        run: |
+          pip-compile --quiet --generate-hashes --strip-extras --output-file=requirements.txt requirements.in
+          git diff --exit-code requirements.txt
+
+      - name: Known vulnerabilities in the runtime dependencies (pip-audit)
+        run: pip-audit -r requirements.txt --require-hashes --disable-pip
 
       - name: Lint (ruff)
         run: ruff check src scripts tests

@@ -55,7 +55,7 @@ fictional companies and a fictional candidate, "Alex", a platform engineer in Am
 
 ```bash
 git clone https://github.com/momilla78/kestrel.git && cd kestrel
-python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+python3.11 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt
 PYTHONPATH=src .venv/bin/python -m kestrel.demo --page demo.html
 ```
 
@@ -139,7 +139,16 @@ Install the dependencies:
 
 ```bash
 python3.11 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install --require-hashes -r requirements.txt
+```
+
+The direct dependencies are pinned in `requirements.in`; `requirements.txt` is its compiled form,
+every package pinned with its hashes, and is what CI, the Lambda build and Dependabot use. To
+change a dependency, edit `requirements.in` and recompile (CI fails if the two disagree):
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pip-compile --generate-hashes --strip-extras --output-file=requirements.txt requirements.in
 ```
 
 ## Configuration
@@ -252,7 +261,7 @@ permissions until you re-arm it. It acts with hours of delay, because cost data 
 
 ```bash
 PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v
-.venv/bin/pip install -r requirements-dev.txt      # lint and type tools, development only
+.venv/bin/pip install -r requirements-dev.txt      # lint, type and audit tools, development only
 .venv/bin/ruff check src scripts tests
 .venv/bin/mypy src --ignore-missing-imports
 ```
@@ -262,8 +271,11 @@ parsing, the filter, the assessment checks, the daily run and recap, the breaker
 the offline demo. None touches the network or AWS.
 
 CI (`.github/workflows/`) runs, on every push: a check that no source file is swallowed by
-`.gitignore`, lint (ruff, rules in `ruff.toml`), type checks (mypy), the unit tests,
-`terraform validate` and `fmt`, and a scan for personal data.
+`.gitignore`, a hash-checked install, a check that `requirements.txt` is the compiled
+`requirements.in`, `pip-audit` on the runtime dependencies, lint (ruff, rules in `ruff.toml`),
+type checks (mypy), the unit tests, `terraform validate` and `fmt`, and a scan for personal data.
+Dependabot (`.github/dependabot.yml`) proposes updates to the Python packages, the actions
+and the Terraform providers every week.
 
 ## Known limitations
 

@@ -1,3 +1,5 @@
 # Development and CI only, never in the Lambda package. Pinned; Dependabot proposes updates.
 ruff==0.17.8
 mypy==2.5.0
+pip-tools==7.7.0
+pip-audit==2.10.1

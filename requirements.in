@@ -1,0 +1,5 @@
+# Direct runtime dependencies. Edit this file, then regenerate the hashed requirements.txt:
+#   .venv/bin/pip-compile --generate-hashes --strip-extras --output-file=requirements.txt requirements.in
+# CI fails when requirements.txt is not the compiled form of this file.
+PyYAML==6.0.2
+anthropic[bedrock]==2.6.0

@@ -1,0 +1,16 @@
+# Weekly update proposals, as pull requests that go through CI like any change.
+# pip: Dependabot recompiles requirements.txt from requirements.in, hashes included.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /infra/terraform
+    schedule:
+      interval: weekly

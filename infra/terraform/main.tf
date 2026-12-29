@@ -201,7 +201,7 @@ resource "aws_cloudwatch_log_group" "lambda" {
 # No reserved_concurrent_executions here, on purpose. Reserving even 1 would cap parallel runs,
 # but AWS refuses any reservation that leaves the account under 10 unreserved executions, and a
 # new account's limit can be exactly 10: the apply would fail. Runs are bounded instead by the
-# schedule (once a day), the scheduler's single retry, runs/<date>.json (a repeated run is a
+# schedule (once a day), Lambda's single retry, runs/<date>.json (a repeated run is a
 # no-op) and the circuit breaker, which sets concurrency to 0 when there are too many runs.
 resource "aws_lambda_function" "daily" {
   function_name    = "${local.name}-daily"
@@ -226,11 +226,12 @@ resource "aws_lambda_function" "daily" {
   depends_on = [aws_cloudwatch_log_group.lambda, aws_iam_role_policy.lambda]
 }
 
-# Async invocations from the scheduler: no automatic Lambda retries, the scheduler's one
-# retry is enough, and runs/<date>.json makes a repeated run a no-op.
+# The scheduler invokes the function asynchronously: its own retry covers only the delivery of the
+# event, never an error inside the function. One Lambda retry covers a crash or a timeout;
+# runs/<date>.json makes a repeated run a no-op.
 resource "aws_lambda_function_event_invoke_config" "daily" {
   function_name          = aws_lambda_function.daily.function_name
-  maximum_retry_attempts = 0
+  maximum_retry_attempts = 1
 }
 
 # --- schedule ------------------------------------------------------------------------------

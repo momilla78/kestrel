@@ -5,7 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
-Hardening after a security review. No change to what the pipeline finds or reports.
+Hardening after a security review, and fixes to runs that stop half-way and to misread postings.
+Some postings that used to be discarded are now kept, to be verified.
 
 ### Security
 - HTTP redirects keep the rules of the first request (https, the new host's `robots.txt`,
@@ -15,17 +16,36 @@ Hardening after a security review. No change to what the pipeline finds or repor
 - The daily function may write only its own state keys in S3 and is denied writing `criteria.md`.
 - Circuit breaker alarms now sum a rolling hour, as described, instead of each 5 minutes.
 - Incomplete multipart uploads expire after 7 days.
+- XML feeds with a DOCTYPE are refused; `robots.txt` patterns are matched in linear time.
 - Dependencies: `requirements.in` compiled into a hashed `requirements.txt`, installed with
   `--require-hashes`; `pip-audit` and a freshness check in CI; Dependabot weekly.
 - CI: every action pinned to a commit SHA; gitleaks on every push, and over the whole history
   in a weekly and a manual run.
 
+### Fixed
+- One broken board no longer fails the run; after five failures in a row on one ATS, the rest of it
+  is skipped for the day.
+- A model call that fails is tried again in the next runs, three times at most, and the status line
+  says so. Offers assessed late appear in the next recap.
+- A run that stops half-way is tried once more by Lambda, and offers already assessed are not paid
+  for twice.
+- "Reposted" is shown only when another posting had the same title.
+- Language rule: a country or an adjective ("Dutch retailers", "our Dutch team") is no longer read
+  as a language requirement, and "not required" is understood.
+- Salary removal keeps the sentences of a long paragraph that say nothing about pay.
+- Location: a discard is lifted, to be verified, when its quote is not in the posting or places the
+  job in the home area; remote work said only in the title or the text is now seen.
+- The page no longer loses "Not yet" on a parked company when another choice changes.
+
 ### Changed
+- The text fingerprint used for reposts is about five times faster, with identical values.
+- The Lambda package includes boto3, so production runs the versions tested in CI.
 - `daily.run` and the page build split into named steps (same output, checked against the
   previous code).
 - ruff and mypy in CI.
 
 ### Added
+- Personal data check: terms are also found next to an underscore, and in binary files.
 - Tests: every dynamic link in the page template goes through the https guard; the thresholds
   and blocking filters in `criteria.md` match the code.
 

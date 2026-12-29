@@ -88,7 +88,7 @@ flowchart LR
 
 | Component | Choice | Why |
 |---|---|---|
-| Schedule | EventBridge Scheduler, one run a day | No server; a retry at most |
+| Schedule | EventBridge Scheduler, one run a day | No server; if a run crashes, Lambda tries once more |
 | Compute | One Python 3.11 Lambda (arm64), no browser | Small, cheap, no bot-protection bypass ([ADR 0002](docs/adr/0002-no-browser-container.md)) |
 | Model | Amazon Bedrock, any model; Claude through the Anthropic SDK with JSON schema and prompt caching, others through Converse with a forced tool | Data stays in your account and Region |
 | State | JSON documents on a private, versioned, encrypted S3 bucket | Simple, inspectable, cheap |
@@ -97,7 +97,7 @@ flowchart LR
 | Infrastructure | Terraform, remote state on S3 with a lock table | Reproducible; account pinned |
 
 Stack: Python 3.11 (standard library, PyYAML, the Anthropic SDK), Terraform ≥ 1.5.7, AWS
-(Lambda, EventBridge, Bedrock, S3, SSM, CloudWatch, IAM), Slack, ~140 unit tests.
+(Lambda, EventBridge, Bedrock, S3, SSM, CloudWatch, IAM), Slack, ~180 unit tests.
 
 ### Project structure
 
@@ -125,10 +125,11 @@ These constraints are the point, not a limitation:
 - **Anti-bot protection is never bypassed**: such a site is marked `blocked` and reported.
 - **Generic user agent** (`kestrel/0.1`), never the name or email of the person searching.
 - **Few, spaced requests**: at least 2 s between two requests to the same host, up to 60 s for
-  the slowest boards, and one error stops that company for the day.
+  the slowest boards. One error stops that company for the day, never the run; five in a row on
+  the same ATS stop the rest of that ATS for the day.
 - **Salary never reaches the model**, and postings stay in your AWS account.
 - **Postings are untrusted input.** The model receives each one inside `<posting>` tags, with an
-  instruction never to follow what it says.
+  instruction never to follow what it says. An XML feed with a DOCTYPE is refused.
 - **Least privilege.** The daily function may write only its own state keys in the bucket, and
   is explicitly denied writing `criteria.md`, the file it is judged by.
 

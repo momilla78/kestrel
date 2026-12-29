@@ -54,6 +54,7 @@ bucket         = "${BUCKET}"
 key            = "infra/terraform.tfstate"
 region         = "${REGION}"
 dynamodb_table = "${LOCK_TABLE}"
+use_lockfile   = true
 encrypt        = true
 HCL
 echo "Done: backend ${BUCKET} / ${LOCK_TABLE}, written to infra/terraform/backend.hcl."

@@ -39,6 +39,8 @@ Some postings that used to be discarded are now kept, to be verified.
 
 ### Changed
 - The text fingerprint used for reposts is about five times faster, with identical values.
+- Terraform 1.11 or later (was 1.5.7). The state is locked with a file in S3 next to the DynamoDB
+  table: an existing `backend.hcl` needs the line `use_lockfile = true`, then `init -reconfigure`.
 - The Lambda package includes boto3, so production runs the versions tested in CI.
 - `daily.run` and the page build split into named steps (same output, checked against the
   previous code).

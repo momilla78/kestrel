@@ -94,9 +94,9 @@ flowchart LR
 | State | JSON documents on a private, versioned, encrypted S3 bucket | Simple, inspectable, cheap |
 | Alerts | Slack Incoming Webhook, URL in SSM, write only | One channel, no bot with commands |
 | Safety | CloudWatch alarms → breaker Lambda | Stops a runaway in minutes ([ADR 0005](docs/adr/0005-circuit-breaker.md)) |
-| Infrastructure | Terraform, remote state on S3 with a lock table | Reproducible; account pinned |
+| Infrastructure | Terraform, remote state on S3, locked | Reproducible; account pinned |
 
-Stack: Python 3.11 (standard library, PyYAML, the Anthropic SDK), Terraform ≥ 1.5.7, AWS
+Stack: Python 3.11 (standard library, PyYAML, the Anthropic SDK), Terraform ≥ 1.11, AWS
 (Lambda, EventBridge, Bedrock, S3, SSM, CloudWatch, IAM), Slack, ~180 unit tests.
 
 ### Project structure
@@ -137,7 +137,7 @@ These constraints are the point, not a limitation:
 
 Requirements:
 
-- Python 3.11 and Terraform ≥ 1.5.7 (`brew install python@3.11 terraform` on macOS)
+- Python 3.11 and Terraform ≥ 1.11 (`brew install python@3.11 hashicorp/tap/terraform` on macOS)
 - An AWS account, ideally dedicated to Kestrel, with access to a Bedrock model in your Region,
   and an AWS profile for it (IAM Identity Center recommended; no long-lived access keys)
 - A Slack workspace where you can create an Incoming Webhook

@@ -7,7 +7,7 @@
 #   terraform -chdir=infra/terraform plan
 
 terraform {
-  required_version = ">= 1.5.7"
+  required_version = ">= 1.11.0"
 
   # Partial configuration: bucket, key, region and lock table come from backend.hcl.
   backend "s3" {}

@@ -8,9 +8,10 @@ import json
 import threading
 import time
 import urllib.error
-import re
 import urllib.request
+import xml.etree.ElementTree as ET
 from urllib.parse import urlsplit
+from xml.parsers import expat
 
 USER_AGENT = "kestrel/0.1 (read-only job board reader)"
 TIMEOUT_S = 20
@@ -48,10 +49,20 @@ class Robots:
 
     @staticmethod
     def _matches(pattern: str, path: str) -> bool:
-        rx = re.escape(pattern).replace(r"\*", ".*")
-        if rx.endswith(r"\$"):
-            rx = rx[:-2] + "$"
-        return re.match(rx, path) is not None
+        """Piece by piece, leftmost first: linear, where a regex with many ".*" can take minutes."""
+        to_end = pattern.endswith("$")
+        first, *rest = pattern.removesuffix("$").split("*")
+        if not path.startswith(first):
+            return False
+        at = len(first)
+        for i, piece in enumerate(rest):
+            if to_end and i == len(rest) - 1:
+                return path.endswith(piece) and len(path) - len(piece) >= at
+            at = path.find(piece, at)
+            if at < 0:
+                return False
+            at += len(piece)
+        return not to_end or at == len(path)
 
     def can_fetch(self, url: str) -> bool:
         parts = urlsplit(url)
@@ -80,6 +91,24 @@ def _host_lock(host_url: str) -> threading.Lock:
 
 class FetchError(Exception):
     pass
+
+
+def _refuse_doctype(*_) -> None:
+    raise FetchError("XML with a DOCTYPE refused")
+
+
+def parse_xml(company: str, data: bytes) -> ET.Element:
+    """An XML feed from a job board. A DOCTYPE is refused before anything it declares is read: job
+    feeds have none, and it is what entity-expansion bombs need."""
+    check = expat.ParserCreate()
+    check.StartDoctypeDeclHandler = _refuse_doctype
+    try:
+        check.Parse(data, True)
+        return ET.fromstring(data)
+    except (expat.ExpatError, ET.ParseError) as e:
+        raise FetchError(f"{company}: feed is not valid XML ({e})") from e
+    except FetchError as e:
+        raise FetchError(f"{company}: {e}") from None
 
 
 def _host_url(url: str) -> str:

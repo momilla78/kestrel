@@ -806,7 +806,7 @@ function paintVeto(box){
 }
 function saveVeto(box, change){
   const key = box.dataset.key, prev = vetoes[key] || {};
-  const body = {company: box.dataset.name, vetoed: !!prev.vetoed, confirmed: !!prev.confirmed, later: !!prev.later,
+  const body = {company: box.dataset.name, vetoed: !!prev.vetoed, confirmed: !!prev.confirmed, later: prev.later === undefined ? parkedNames.has(box.dataset.name) : !!prev.later,
                 reason: prev.reason || "", ...change, updated: new Date().toISOString()};
   vetoes[key] = body;
   document.querySelectorAll(`.veto[data-key="${CSS.escape(key)}"]`).forEach(paintVeto);

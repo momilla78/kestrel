@@ -23,6 +23,7 @@ from .screen import labels, screen
 REGISTER = Path(os.environ.get("KESTREL_REGISTER") or profile.directory() / "companies.yaml")
 
 
+MAX_DOWN = 5  # failures in a row on one ATS before the rest of it is skipped
 # Approved companies that are deliberately not read, with the reason shown on every run.
 NOT_READ = {
     "blocked": "robots.txt or anti-bot protection: not read on purpose",
@@ -36,8 +37,25 @@ def _read(c) -> tuple[list[Posting] | None, str | None]:
         found = READERS[c.ats].fetch(c.name, c.ats_slug)
     except FetchError as e:
         return None, f"{c.name}: {e}"
+    except Exception as e:  # a cut connection, an unexpected answer: this company only, never the run
+        return None, f"{c.name}: {type(e).__name__}: {str(e)[:120]}"
     print(f"{c.name:<20} {len(found):>4} postings", file=sys.stderr)
     return found, None
+
+
+def _read_group(group: list) -> list[tuple[str, tuple[list[Posting] | None, str | None]]]:
+    """One ATS, company after company. After MAX_DOWN failures in a row the rest is skipped for
+    today: with 20 s a timeout, 62 companies on a dead host would use up the 15 minutes."""
+    out: list[tuple[str, tuple[list[Posting] | None, str | None]]] = []
+    down = 0
+    for c in group:
+        if down >= MAX_DOWN:
+            out.append((c.name, (None, f"{c.name}: skipped, {c.ats} failed {MAX_DOWN} times in a row")))
+            continue
+        result = _read(c)
+        down = down + 1 if result[1] else 0
+        out.append((c.name, result))
+    return out
 
 
 def fetch_all(register: Path) -> tuple[list[Posting], list[str], dict[str, int | None]]:
@@ -63,7 +81,7 @@ def fetch_all(register: Path) -> tuple[list[Posting], list[str], dict[str, int |
     results: dict[str, tuple[list[Posting] | None, str | None]] = {}
     if groups:
         with ThreadPoolExecutor(max_workers=len(groups)) as pool:
-            for done in pool.map(lambda group: [(c.name, _read(c)) for c in group], groups.values()):
+            for done in pool.map(_read_group, groups.values()):
                 results.update(done)
 
     postings: list[Posting] = []

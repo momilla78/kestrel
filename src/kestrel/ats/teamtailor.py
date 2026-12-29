@@ -1,8 +1,7 @@
 """Teamtailor public RSS feed (<careers site>/jobs.rss). The slug is the site's host name."""
-import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 
-from ..http import FetchError, get_bytes
+from ..http import FetchError, get_bytes, parse_xml
 from ..models import Posting
 from ..text import html_to_text
 
@@ -23,12 +22,7 @@ def _date(value: str) -> str:
 
 
 def parse(company: str, xml_bytes: bytes) -> list[Posting]:
-    # The stdlib parser is safe against entity-expansion bombs with the expat
-    # bundled in Python 3.11+, and the feed is plain RSS without DTDs.
-    try:
-        root = ET.fromstring(xml_bytes)
-    except ET.ParseError as e:
-        raise FetchError(f"{company}: feed is not valid XML ({e})") from e
+    root = parse_xml(company, xml_bytes)
     out = []
     for item in root.iter("item"):
         places = []

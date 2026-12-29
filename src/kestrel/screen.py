@@ -94,6 +94,20 @@ def place(location: str, remote: bool) -> str:
     return "unknown" if any(named) and best in OUT_OF_REACH else best
 
 
+# Work from home anywhere in the country, said only in the title or the text while the board names
+# one city ("Platform Engineer, remote" in Rotterdam).
+_AT_HOME = r"(?:remote|home[\s-]?office|work(?:ing)?\s+from\s+home)"
+_REMOTE_TITLE = re.compile(r"\bremote\b|home[\s-]?office", re.I)
+
+
+def says_remote(p: Posting) -> bool:
+    country = profile.load().country_names
+    text = (rf"(?:fully|100\s?%)[\s-]*{_AT_HOME}|home[\s-]?office[\s-]based|remote[\s-]first"
+            rf"|{_AT_HOME}[\s-]*(?:based|within|in|across|from|anywhere)[^.\n]{{0,25}}(?:{country}|europe|emea|\beu\b)"
+            rf"|(?:{country})\s*[(,–-]\s*remote\b")
+    return bool(_REMOTE_TITLE.search(p.title) or re.search(text, p.text, re.I))
+
+
 @dataclass(frozen=True)
 class Screen:
     keep: bool
@@ -103,6 +117,8 @@ class Screen:
 
 def screen(p: Posting) -> Screen:
     where = place(p.location, p.remote)
+    if where == "country" and says_remote(p):
+        where = "unknown"  # to verify: the model reads the text and decides (B3)
     prof = profile.load()
     for label, rx in prof.ignore:
         if rx.search(p.title):

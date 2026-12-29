@@ -1,9 +1,8 @@
 """Personio public XML feed (https://<slug>.jobs.personio.de/xml). The slug is the sub-domain."""
 import re
-import xml.etree.ElementTree as ET
 from dataclasses import replace
 
-from ..http import FetchError, get_bytes
+from ..http import FetchError, get_bytes, parse_xml
 from ..models import Posting
 from ..text import html_to_text
 
@@ -17,11 +16,7 @@ def board_url(slug: str, language: str = "en") -> str:
 
 
 def parse(company: str, slug: str, xml_bytes: bytes) -> list[Posting]:
-    # Stdlib parser: safe against entity expansion with the expat bundled in Python 3.11+.
-    try:
-        root = ET.fromstring(xml_bytes)
-    except ET.ParseError as e:
-        raise FetchError(f"{company}: feed is not valid XML ({e})") from e
+    root = parse_xml(company, xml_bytes)
     out = []
     for pos in root.iter("position"):
         offices = [pos.findtext("office") or ""] + [o.text or "" for o in pos.iterfind("additionalOffices/office")]

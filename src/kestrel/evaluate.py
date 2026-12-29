@@ -137,6 +137,10 @@ def strip_salary(text: str, floor: int | None = None) -> tuple[str, bool]:
         money = [_amount(a or b) for a, b in _MONEY.findall(line)]
         if money or _PAY_WORDS.search(line):
             amounts += [m for m in money if m]
+            # Long paragraphs: keep the sentences with no pay word and no figure (a language
+            # requirement can sit next to the pay). Any number of two digits or more is dropped.
+            kept += [s for s in re.split(r"(?<=[.!?;])\s+", line)
+                     if not (_PAY_WORDS.search(s) or _MONEY.search(s) or re.search(r"\d{2}", s))]
             continue
         kept.append(line)
     yearly = [a for a in amounts if 10_000 <= a <= 1_000_000]
@@ -295,7 +299,7 @@ def evaluate(client, p: Posting, system: list[dict], model: str = MODEL) -> dict
 # below every threshold, so the posting is discarded.
 
 LANGUAGE_CAP = 40
-_NATIVE_EN = r"native|bilingual|mother\s*tongue|\bC1\b|\bC2\b"
+_NATIVE_EN = r"(?:(?<![\w-])|(?<=near-))native|bilingual|mother\s*tongue|\bC1\b|\bC2\b"
 _FLUENT_EN = (r"fluent|fluency|business[\s-]*(?:level|fluent|proficien)|proficien\w*|excellent|very\s+good"
               r"|strong\s+command")
 _PLUS_EN = (r"plus|nice[\s-]to[\s-]have|advantage|bonus|preferred|ideally|desirable|beneficial|optional"
@@ -307,27 +311,46 @@ _OTHER_LANGUAGES_CLAUSE = re.compile(r"[(,;–—-]\s*(additional|other|further)
 
 def _either(words: str, lang: str, gap: int) -> re.Pattern:
     """`words` near the language, before or after it, within one sentence."""
-    return re.compile(rf"(?:{words})[^.\n]{{0,{gap}}}(?:{lang})|(?:{lang})\w*[^.\n]{{0,{gap}}}(?:{words})", re.I)
+    return re.compile(rf"(?:{words})[^.\n]{{0,{gap}}}(?:{lang})|(?:{lang})[^.\n]{{0,{gap}}}(?:{words})", re.I)
+
+
+# After the language's name, words that keep it a language: "Dutch retailers" and "our Dutch team"
+# say nothing about the candidate's Dutch.
+_STILL_A_LANGUAGE = (r"and|or|en|und|et|at|is|are|on|in|with|to|as|for|both|language|skills?|speak\w*|spoken|written|communicat\w*"
+                     r"|proficien\w*|fluen\w*|knowledge|native|level|required|mandatory|needed|[abc][12]")
+_NOT_REQUIRED = r"[^.\n,;]{0,25}\bnot\s+(?:required|needed|necessary|mandatory|a\s+must)"
 
 
 def _language_rules(prof: profile.Profile) -> tuple[re.Pattern, re.Pattern, re.Pattern]:
-    lang = prof.language_pattern
+    name = rf"\b(?:{prof.language_pattern})\b"
+    local = "".join(f"|{w}" for w in (prof.fluent_words, prof.native_words, prof.plus_words) if w)
+    lang = rf"(?:{name}(?!-(?!speak|language|level)|\s+(?!(?:{_STILL_A_LANGUAGE}{local})\b)\w))"
     native = _NATIVE_EN + (f"|{prof.native_words}" if prof.native_words else "")
     fluent = _FLUENT_EN + (f"|{prof.fluent_words}" if prof.fluent_words else "")
     plus = _PLUS_EN + (f"|{prof.plus_words}" if prof.plus_words else "")
-    return _either(native, lang, 60), _either(fluent, lang, 40), re.compile(plus, re.I)
+    not_required = rf"{name}{_NOT_REQUIRED}|\bno\s+{name}"
+    # "native Dutch sales manager": right after the word it is the language, whatever follows.
+    return (re.compile(rf"(?:{native})\s+(?:in\s+)?{name}|{_either(native, lang, 60).pattern}", re.I),
+            re.compile(rf"\b(?:fluent|fluency)\s+(?:in\s+)?{name}|{_either(fluent, lang, 40).pattern}", re.I),
+            re.compile(f"{plus}|{not_required}", re.I))
+
+
+def _required(rx: re.Pattern, plus: re.Pattern, seen: str) -> list[str]:
+    """The sentences where rx finds a requirement, without those that say "a plus" or "not required"."""
+    sentences = [m.group(0) for m in re.finditer(r"[^.\n]*", seen) if rx.search(m.group(0))]
+    return [x for x in sentences if not plus.search(_OTHER_LANGUAGES_CLAUSE.sub("", x))]
 
 
 def _native_language(out: dict, seen: str, prof: profile.Profile) -> str | None:
     """Native/C1-C2 local language, found by the model or by the regex: screening capped."""
-    hard = _language_rules(prof)[0]
-    hit = hard.search(out["language"]["quote"]) or hard.search(seen)
+    hard, _, plus = _language_rules(prof)
+    hit = _required(hard, plus, out["language"]["quote"]) or _required(hard, plus, seen)
     if out["screening_probability"] <= LANGUAGE_CAP or not (hit or out["language"]["level"] == "native_required"):
         return None
     note = f"native/C1-C2 {prof.language}" + (" found in code" if out["language"]["level"] != "native_required" else "")
     out["language"]["level"] = "native_required"
     if not out["language"]["quote"] and hit:
-        out["language"]["quote"] = hit.group(0)
+        out["language"]["quote"] = hit[0].strip()
     out["screening_probability"] = LANGUAGE_CAP
     return f"{note}: screening capped at {LANGUAGE_CAP}"
 
@@ -337,8 +360,7 @@ def _fluent_language(out: dict, seen: str, prof: profile.Profile) -> str | None:
     if out["language"]["level"] == "native_required":
         return None  # already capped
     _, fluent, plus = _language_rules(prof)
-    sentences = [m.group(0) for m in re.finditer(r"[^.\n]*", seen) if fluent.search(m.group(0))]
-    required = [x for x in sentences if not plus.search(_OTHER_LANGUAGES_CLAUSE.sub("", x))]
+    required = _required(fluent, plus, seen)
     if not required:
         return None
     out["language"]["level"] = "fluent_required"
@@ -412,6 +434,24 @@ def _remote_in_reach(out: dict, p: Posting) -> str | None:
     return "Location: the job board offers remote work in reach, to verify"
 
 
+_NEGATED = re.compile(r"\b(?:not|no|outside|except|excluding)\b", re.I)
+
+
+def _home_in_quote(out: dict, p: Posting, prof: profile.Profile) -> str | None:
+    """A B3 "no" whose own quote places the job in the home area ("this position is based in
+    Amsterdam, relocation support is provided") is not discarded: it stays to be verified. Not when
+    the job board names another place."""
+    quote = out["location"]["quote"]
+    at_home = rf"\b(?:in|at|from)\s+(?:our\s+|the\s+)?(?:[\w-]+\s+)?(?:{prof.home.pattern})"
+    if (out["location"]["verdict"] != "no" or place(p.location, p.remote) not in ("home", "unknown")
+            or not re.search(at_home, quote, re.I) or _NEGATED.search(quote)):
+        return None
+    out["location"]["verdict"] = "unclear"
+    if out["blocking_filter"].strip().upper().startswith("B3"):
+        out["blocking_filter"] = ""
+    return "Location: the quoted sentence places the job in the home area, to verify"
+
+
 def _checked(out: dict, seen: str, low_pay: bool, usage: dict, p: Posting | None = None) -> dict:
     """Quotes must appear in what the model was shown: board header (location) or posting text."""
     prof = profile.load()
@@ -420,6 +460,8 @@ def _checked(out: dict, seen: str, low_pay: bool, usage: dict, p: Posting | None
     checks = []
     if not _quote_found(out["location"]["quote"], seen):
         out["location"]["verdict"] = "unclear"
+        if out["blocking_filter"].strip().upper().startswith("B3"):
+            out["blocking_filter"] = ""  # its only evidence was the invented quote
         checks.append("Location quote not found in the posting")
     unnamed = p and _no_place_named(out, p)
     if unnamed:
@@ -427,6 +469,9 @@ def _checked(out: dict, seen: str, low_pay: bool, usage: dict, p: Posting | None
     remote = p and _remote_in_reach(out, p)
     if remote:
         checks.append(remote)
+    at_home = p and _home_in_quote(out, p, prof)
+    if at_home:
+        checks.append(at_home)
     if not _quote_found(out["language"]["quote"], seen):
         checks.append("Language quote not found in the posting")
     office = out["office"]  # shown on the page, never scored

@@ -9,7 +9,7 @@
 terraform {
   required_version = ">= 1.11.0"
 
-  # Partial configuration: bucket, key, region and lock table come from backend.hcl.
+  # Partial configuration: bucket, key, region and lock come from backend.hcl.
   backend "s3" {}
 
   required_providers {

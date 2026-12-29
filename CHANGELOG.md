@@ -47,6 +47,7 @@ Some postings that used to be discarded are now kept, to be verified.
 - ruff and mypy in CI.
 
 ### Added
+- `scripts/check-not-ignored.sh` also fails on a file that `.gitignore` excludes but git tracks.
 - Personal data check: terms are also found next to an underscore, and in binary files.
 - Tests: every dynamic link in the page template goes through the https guard; the thresholds
   and blocking filters in `criteria.md` match the code.

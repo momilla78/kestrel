@@ -1,4 +1,5 @@
 """Step 3 tests: daily run, recap, mute sources, Slack safety. No network, no AWS."""
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -280,6 +281,16 @@ class Presence(unittest.TestCase):
         dist = lambda x, y: bin(int(x, 16) ^ int(y, 16)).count("1")  # noqa: E731
         self.assertLessEqual(dist(a, b), 6)
         self.assertGreater(dist(a, c), 16)
+
+    def test_simhash_values_stay_comparable_with_the_days_already_saved(self):
+        def by_definition(words):
+            grams = [" ".join(words[i:i + 3]) for i in range(max(1, len(words) - 2))]
+            hashes = [int.from_bytes(hashlib.blake2b(g.encode(), digest_size=8).digest(), "big") for g in grams]
+            return f"{sum(1 << b for b in range(64) if sum(1 if h >> b & 1 else -1 for h in hashes) > 0):016x}"
+        for n in (1, 2, 3, 4, 5, 300):  # 4 words give 2 grams: a tie on a bit counts as 0
+            words = [f"word{i}" for i in range(n)]
+            self.assertEqual(post("PM", text=" ".join(words)).simhash, by_definition(words))
+
 
 class PageLink(unittest.TestCase):
     def test_every_recap_links_the_page(self):

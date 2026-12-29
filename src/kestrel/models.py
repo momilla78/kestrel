@@ -39,13 +39,13 @@ class Posting:
         words = normalise(self.text).split()
         if not words:
             return ""  # no text read (e.g. a Workday posting the filter dropped): nothing to compare
-        grams = [" ".join(words[i:i + 3]) for i in range(max(1, len(words) - 2))]
-        weights = [0] * 64
-        for g in grams:
-            h = int.from_bytes(hashlib.blake2b(g.encode(), digest_size=8).digest(), "big")
-            for bit in range(64):
-                weights[bit] += 1 if h >> bit & 1 else -1
-        return f"{sum(1 << b for b in range(64) if weights[b] > 0):016x}"
+        n = max(1, len(words) - 2)
+        hashes = int.from_bytes(b"".join(
+            hashlib.blake2b(" ".join(words[i:i + 3]).encode(), digest_size=8).digest() for i in range(n)), "big")
+        # All the 64-bit hashes side by side in one number: each bit is counted over all of them at
+        # once. A Python loop over grams and bits takes minutes of the Lambda's 15 on a large register.
+        lowest = int.from_bytes(b"\0\0\0\0\0\0\0\1" * n, "big")
+        return f"{sum(1 << b for b in range(64) if 2 * (hashes >> b & lowest).bit_count() > n):016x}"
 
     def to_dict(self) -> dict:
         return asdict(self) | {"fingerprint": self.fingerprint, "title_key": self.title_key}
